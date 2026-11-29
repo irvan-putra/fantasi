@@ -56,7 +56,7 @@
 {"ts": "2026-11-25T17:05:44.796711", "kind": "sweep-nada", "model": "qwen3.8-27b", "prompt_tokens": 29541, "completion_tokens": 548, "cost": 0.00127582}
 {"ts": "2026-11-25T17:05:44.796952", "kind": "sweep-menit", "model": "qwen3.8-27b", "prompt_tokens": 75664, "completion_tokens": 709, "cost": 0.0023995300000000004}
 {"ts": "2026-11-25T17:05:44.797184", "kind": "sweep-cabang", "model": "qwen3.8-27b", "prompt_tokens": 84404, "completion_tokens": 477, "cost": 0.00228433}
-{"ts": "2026-11-25T17:06:28.053960", "kind": "sweep-CORRECTION", "model": "qwen3.8-27b", "prompt_tokens": 39176, "completion_tokens": 736, "cost": 0, "note": "jsjob-7 was saved as denting but ran on stale slot data (vault-cli); result discarded, denting requeued. Its cost was already ledgered under sweep-denting."}
+{"ts": "2026-11-25T17:06:28.053960", "kind": "sweep-CORRECTION", "model": "qwen3.8-27b", "prompt_tokens": 39176, "completion_tokens": 736, "cost": 0, "note": "jsjob-7 was saved as denting but ran on stale slot data (a removed repo); result discarded, denting requeued. Its cost was already ledgered under sweep-denting."}
 {"ts": "2026-11-25T17:06:28.054030", "kind": "sweep-CORRECTION", "model": "qwen3.8-27b", "prompt_tokens": 74836, "completion_tokens": 651, "cost": 0, "note": "jsjob-9 was saved as jumpa but ran on stale slot data (kapan); result discarded, jumpa requeued. Its cost was already ledgered under sweep-jumpa."}
 {"ts": "2026-11-25T17:13:36.146189", "kind": "sweep-sambung", "model": "qwen3.8-27b", "prompt_tokens": 17855, "completion_tokens": 1290, "cost": 0.0019696}
 {"ts": "2026-11-25T17:13:36.148591", "kind": "sweep-removed-repo", "model": "qwen3.8-27b", "prompt_tokens": 22936, "completion_tokens": 429, "cost": 0.00099497}
