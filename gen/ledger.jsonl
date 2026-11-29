@@ -15,8 +15,8 @@
 {"ts": "2026-11-25T15:44:33+07:00", "kind": "fantasi-redesign", "model": "qwen/qwen3.8-27b", "prompt_tokens": 13814, "completion_tokens": 15084, "cost_usd": 0.019131, "note": "daylight redesign + autoplay cinematic, full index.html rewrite (brief gen/briefs/redesign_day.md)"}
 {"ts": "2026-11-25T15:44:48+07:00", "kind": "repo-sweep", "repo": "onda", "model": "qwen/qwen3.8-27b", "prompt_tokens": 108187, "completion_tokens": 1236, "cost_usd": 0.003709}
 {"ts": "2026-11-25T15:44:48+07:00", "kind": "repo-sweep", "repo": "animate", "model": "qwen/qwen3.8-27b", "prompt_tokens": 126265, "completion_tokens": 916, "cost_usd": 0.00367}
-{"ts": "2026-11-25T15:44:48+07:00", "kind": "repo-sweep", "repo": "awx", "model": "qwen/qwen3.8-27b", "prompt_tokens": 87577, "completion_tokens": 574, "cost_usd": 0.002469}
-{"ts": "2026-11-25T15:57:03+0700", "brief": "sweep: repo review for irvan-putra/hackathon", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 14171, "completion_tokens": 786}, "cost_usd": 0.001266, "cumulative_usd": 0.087172, "files": []}
+{"ts": "2026-11-25T15:44:48+07:00", "kind": "repo-sweep", "repo": "removed-repo", "model": "qwen/qwen3.8-27b", "prompt_tokens": 87577, "completion_tokens": 574, "cost_usd": 0.002469}
+{"ts": "2026-11-25T15:57:03+0700", "brief": "sweep: repo review for irvan-putra/removed-repo", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 14171, "completion_tokens": 786}, "cost_usd": 0.001266, "cumulative_usd": 0.087172, "files": []}
 {"ts": "2026-11-25T15:57:03+0700", "brief": "sweep: repo review for irvan-putra/unggun", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 104001, "completion_tokens": 545}, "cost_usd": 0.002761, "cumulative_usd": 0.089933, "files": []}
 {"ts": "2026-11-25T15:57:03+0700", "brief": "sweep: repo review for irvan-putra/denyut", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 83771, "completion_tokens": 893}, "cost_usd": 0.002792, "cumulative_usd": 0.092725, "files": []}
 {"ts": "2026-11-25T16:04:07+0700", "brief": "sweep: repo review for irvan-putra/tindak", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 92963, "completion_tokens": 500}, "cost_usd": 0.002484, "cumulative_usd": 0.095209, "files": []}
@@ -28,8 +28,8 @@
 {"ts": "2026-11-25T16:23:12+0700", "brief": "sweep: repo review for irvan-putra/naga", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 31838, "completion_tokens": 659}, "cost_usd": 0.001461, "cumulative_usd": 0.106913, "files": []}
 {"ts": "2026-11-25T16:23:12+0700", "brief": "sweep: repo review for irvan-putra/kaca", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 18406, "completion_tokens": 764}, "cost_usd": 0.001323, "cumulative_usd": 0.108236, "files": []}
 {"ts": "2026-11-25T16:23:12+0700", "brief": "sweep: repo review for irvan-putra/tengok", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 86412, "completion_tokens": 755}, "cost_usd": 0.002672, "cumulative_usd": 0.110908, "files": []}
-{"ts": "2026-11-25T16:23:12+0700", "brief": "sweep: repo review for irvan-putra/pyconapac2024-teaser", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 116374, "completion_tokens": 513}, "cost_usd": 0.002969, "cumulative_usd": 0.113877, "files": []}
-{"ts": "2026-11-25T16:27:44+0700", "brief": "sweep: repo review for irvan-putra/org-ruby", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 105733, "completion_tokens": 627}, "cost_usd": 0.002898, "cumulative_usd": 0.116776, "files": []}
+{"ts": "2026-11-25T16:23:12+0700", "brief": "sweep: repo review for irvan-putra/removed-repo", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 116374, "completion_tokens": 513}, "cost_usd": 0.002969, "cumulative_usd": 0.113877, "files": []}
+{"ts": "2026-11-25T16:27:44+0700", "brief": "sweep: repo review for irvan-putra/removed-repo", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 105733, "completion_tokens": 627}, "cost_usd": 0.002898, "cumulative_usd": 0.116776, "files": []}
 {"ts": "2026-11-25T16:27:44+0700", "brief": "sweep: repo review for irvan-putra/unggah", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 33763, "completion_tokens": 555}, "cost_usd": 0.001369, "cumulative_usd": 0.118145, "files": []}
 {"ts": "2026-11-25T16:27:44+0700", "brief": "sweep: repo review for irvan-putra/pelokalan", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 94702, "completion_tokens": 701}, "cost_usd": 0.00277, "cumulative_usd": 0.120916, "files": []}
 {"ts": "2026-11-25T16:27:44+0700", "brief": "sweep: repo review for irvan-putra/tuju", "note": "sweep batch", "model": "qwen/qwen3.8-27b", "usage": {"prompt_tokens": 111270, "completion_tokens": 838}, "cost_usd": 0.003273, "cumulative_usd": 0.124189, "files": []}
@@ -39,9 +39,9 @@
 {"ts": "2026-11-25T16:36:47.190267", "kind": "sweep-suaka", "model": "qwen3.8-27b", "prompt_tokens": 6832, "completion_tokens": 746, "cost": 0.00106914}
 {"ts": "2026-11-25T16:36:47.190339", "kind": "sweep-kokok", "model": "qwen3.8-27b", "prompt_tokens": 63046, "completion_tokens": 580, "cost": 0.00198592}
 {"ts": "2026-11-25T16:36:47.190514", "kind": "sweep-simak", "model": "qwen3.8-27b", "prompt_tokens": 40873, "completion_tokens": 1279, "cost": 0.0024162100000000002}
-{"ts": "2026-11-25T16:36:47.190584", "kind": "sweep-minima", "model": "qwen3.8-27b", "prompt_tokens": 12189, "completion_tokens": 777, "cost": 0.0012150300000000002}
+{"ts": "2026-11-25T16:36:47.190584", "kind": "sweep-removed-repo", "model": "qwen3.8-27b", "prompt_tokens": 12189, "completion_tokens": 777, "cost": 0.0012150300000000002}
 {"ts": "2026-11-25T16:36:47.190643", "kind": "sweep-irvan", "model": "qwen3.8-27b", "prompt_tokens": 35664, "completion_tokens": 522, "cost": 0.00136578}
-{"ts": "2026-11-25T17:02:11.553688", "kind": "sweep-vault-cli", "model": "qwen3.8-27b", "prompt_tokens": 39176, "completion_tokens": 500, "cost": 0.00140852}
+{"ts": "2026-11-25T17:02:11.553688", "kind": "sweep-removed-repo", "model": "qwen3.8-27b", "prompt_tokens": 39176, "completion_tokens": 500, "cost": 0.00140852}
 {"ts": "2026-11-25T17:02:11.553889", "kind": "sweep-daya", "model": "qwen3.8-27b", "prompt_tokens": 128097, "completion_tokens": 857, "cost": 0.00363319}
 {"ts": "2026-11-25T17:02:11.553977", "kind": "sweep-kapan", "model": "qwen3.8-27b", "prompt_tokens": 74836, "completion_tokens": 1046, "cost": 0.00280422}
 {"ts": "2026-11-25T17:02:11.554064", "kind": "sweep-adaptechid", "model": "qwen3.8-27b", "prompt_tokens": 889, "completion_tokens": 640, "cost": 0.00081778}
@@ -59,11 +59,11 @@
 {"ts": "2026-11-25T17:06:28.053960", "kind": "sweep-CORRECTION", "model": "qwen3.8-27b", "prompt_tokens": 39176, "completion_tokens": 736, "cost": 0, "note": "jsjob-7 was saved as denting but ran on stale slot data (vault-cli); result discarded, denting requeued. Its cost was already ledgered under sweep-denting."}
 {"ts": "2026-11-25T17:06:28.054030", "kind": "sweep-CORRECTION", "model": "qwen3.8-27b", "prompt_tokens": 74836, "completion_tokens": 651, "cost": 0, "note": "jsjob-9 was saved as jumpa but ran on stale slot data (kapan); result discarded, jumpa requeued. Its cost was already ledgered under sweep-jumpa."}
 {"ts": "2026-11-25T17:13:36.146189", "kind": "sweep-sambung", "model": "qwen3.8-27b", "prompt_tokens": 17855, "completion_tokens": 1290, "cost": 0.0019696}
-{"ts": "2026-11-25T17:13:36.148591", "kind": "sweep-old-visi-web", "model": "qwen3.8-27b", "prompt_tokens": 22936, "completion_tokens": 429, "cost": 0.00099497}
+{"ts": "2026-11-25T17:13:36.148591", "kind": "sweep-removed-repo", "model": "qwen3.8-27b", "prompt_tokens": 22936, "completion_tokens": 429, "cost": 0.00099497}
 {"ts": "2026-11-25T17:13:36.148694", "kind": "sweep-tagih", "model": "qwen3.8-27b", "prompt_tokens": 21426, "completion_tokens": 800, "cost": 0.00142852}
 {"ts": "2026-11-25T17:13:36.148762", "kind": "sweep-tumbuh", "model": "qwen3.8-27b", "prompt_tokens": 37675, "completion_tokens": 499, "cost": 0.00137725}
 {"ts": "2026-11-25T17:13:36.148828", "kind": "sweep-skills", "model": "qwen3.8-27b", "prompt_tokens": 15060, "completion_tokens": 394, "cost": 0.0007937}
-{"ts": "2026-11-25T17:13:36.148887", "kind": "sweep-typing", "model": "qwen3.8-27b", "prompt_tokens": 4555, "completion_tokens": 660, "cost": 0.0009161000000000001}
+{"ts": "2026-11-25T17:13:36.148887", "kind": "sweep-removed-repo", "model": "qwen3.8-27b", "prompt_tokens": 4555, "completion_tokens": 660, "cost": 0.0009161000000000001}
 {"ts": "17:28:50", "kind": "sweep", "repo": "jumpa", "handle": "jsjob-1", "model": "qwen3.8-27b", "pt": 29995, "ct": 950, "cost": 0.00179}
 {"ts": "17:28:50", "kind": "sweep", "repo": "PL101ProjectTemplate", "handle": "jsjob-2", "model": "qwen3.8-27b", "pt": 30227, "ct": 807, "cost": 0.00161}
 {"ts": "17:28:50", "kind": "sweep", "repo": "kaidah", "handle": "jsjob-4", "model": "qwen3.8-27b", "pt": 38393, "ct": 634, "cost": 0.00156}
@@ -77,7 +77,7 @@
 {"ts": "17:36:42", "kind": "sweep", "repo": "jejak", "handle": "jsjob-11", "model": "qwen3.8-27b", "pt": 7534, "ct": 843, "cost": 0.0012}
 {"ts": "17:36:42", "kind": "sweep", "repo": "tampung", "handle": "jsjob-12", "model": "qwen3.8-27b", "pt": 23426, "ct": 1024, "cost": 0.00175}
 {"ts": "17:36:42", "kind": "sweep-DUPLICATE", "repo": "bitstarter", "handle": "jsjob-3", "pt": 4825, "ct": 440, "cost": 0.00065, "note": "was genuine; grep-based mismatch check false-positive (model did not name repo); result superseded by jsjob-7"}
-{"ts": "17:44:34", "kind": "sweep", "repo": "setup", "handle": "jsjob-13", "model": "qwen3.8-27b", "pt": 687, "ct": 576, "cost": 0.00073}
+{"ts": "17:44:34", "kind": "sweep", "repo": "removed-repo", "handle": "jsjob-13", "model": "qwen3.8-27b", "pt": 687, "ct": 576, "cost": 0.00073}
 {"ts": "17:44:34", "kind": "sweep", "repo": "haskell-intro", "handle": "jsjob-14", "model": "qwen3.8-27b", "pt": 11432, "ct": 712, "cost": 0.00112}
 {"ts": "17:44:34", "kind": "sweep", "repo": "sapi", "handle": "jsjob-15", "model": "qwen3.8-27b", "pt": 10623, "ct": 598, "cost": 0.00096}
 {"ts": "17:44:34", "kind": "sweep", "repo": "utak", "handle": "jsjob-16", "model": "qwen3.8-27b", "pt": 20217, "ct": 550, "cost": 0.00109}
@@ -87,14 +87,14 @@
 {"ts": "17:50:25", "kind": "sweep", "repo": "tangkai", "handle": "jsjob-20", "model": "qwen3.8-27b", "pt": 7814, "ct": 507, "cost": 0.00079}
 {"ts": "17:50:25", "kind": "sweep", "repo": "aiq", "handle": "jsjob-21", "model": "qwen3.8-27b", "pt": 13749, "ct": 692, "cost": 0.00114}
 {"ts": "17:50:25", "kind": "sweep", "repo": "gitsafescan", "handle": "jsjob-22", "model": "qwen3.8-27b", "pt": 13209, "ct": 740, "cost": 0.00119}
-{"ts": "17:50:25", "kind": "sweep", "repo": "hello-lambda-jakarta", "handle": "jsjob-23", "model": "qwen3.8-27b", "pt": 606, "ct": 701, "cost": 0.00089}
+{"ts": "17:50:25", "kind": "sweep", "repo": "removed-repo", "handle": "jsjob-23", "model": "qwen3.8-27b", "pt": 606, "ct": 701, "cost": 0.00089}
 {"ts": "17:50:25", "kind": "sweep", "repo": "irvan-putra", "handle": "jsjob-24", "model": "qwen3.8-27b", "pt": 644, "ct": 655, "cost": 0.00083}
 {"ts": "17:53:43", "kind": "sweep", "repo": "tayang", "handle": "jsjob-26", "model": "qwen3.8-27b", "pt": 5023, "ct": 582, "cost": 0.00083}
 {"ts": "17:53:43", "kind": "sweep", "repo": "kembang", "handle": "jsjob-27", "model": "qwen3.8-27b", "pt": 1049, "ct": 361, "cost": 0.00047}
 {"ts": "17:53:43", "kind": "sweep", "repo": "picu", "handle": "jsjob-28", "model": "qwen3.8-27b", "pt": 1949, "ct": 436, "cost": 0.00058}
 {"ts": "17:53:43", "kind": "sweep", "repo": "pustaka", "handle": "jsjob-29", "model": "qwen3.8-27b", "pt": 1896, "ct": 689, "cost": 0.0009}
 {"ts": "17:53:43", "kind": "sweep", "repo": "jasa", "handle": "jsjob-30", "model": "qwen3.8-27b", "pt": 1596, "ct": 785, "cost": 0.00101}
-{"ts": "17:53:43", "kind": "sweep", "repo": "myschoolcampid", "handle": "jsjob-31", "model": "qwen3.8-27b", "pt": 204, "ct": 953, "cost": 0.0012}
+{"ts": "17:53:43", "kind": "sweep", "repo": "removed-repo", "handle": "jsjob-31", "model": "qwen3.8-27b", "pt": 204, "ct": 953, "cost": 0.0012}
 {"ts": "17:53:43", "kind": "art-v3", "module": "landmarks", "handle": "jsjob-32", "model": "qwen3.8-27b", "pt": 12726, "ct": 6486, "cost": 0.00836, "finish": "stop"}
 {"ts": "17:53:43", "kind": "art-v3", "module": "dragons", "handle": "jsjob-33", "model": "qwen3.8-27b", "pt": 12675, "ct": 2995, "cost": 0.004, "finish": "stop"}
 {"ts": "17:53:43", "kind": "art-v3", "module": "festival", "handle": "jsjob-34", "model": "qwen3.8-27b", "pt": 12738, "ct": 12000, "cost": 0.01525, "finish": "length"}
