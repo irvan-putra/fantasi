@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fenrir code-generation driver for the kota project.
+"""Fenrir code-generation driver for the fantasi project.
 
 Every substantive source file in this repo is drafted by a Fenrir-hosted
 model (default GLM-5.3-Flash) through Fenrir's OpenAI-compatible API.

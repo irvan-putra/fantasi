@@ -674,7 +674,7 @@ if __name__ == "__main__":
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#070b13">
 <meta name="description" content="A 1:1 3D map of Greater Jakarta (Jabodetabek) — MapLibre, tiled, every block a real building.">
-<title>kota — Jakarta at 1:1</title>
+<title>fantasi — Jakarta at 1:1</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@3.6.2/dist/maplibre-gl.css">
 <style>
   :root{
@@ -818,7 +818,7 @@ if __name__ == "__main__":
 
 <section id="card" role="dialog" aria-label="About this map">
   <p class="kicker">Green Pramuka City</p>
-  <h1>kota — Jakarta at 1:1</h1>
+  <h1>fantasi — Jakarta at 1:1</h1>
   <p>A 1:1 3D map covering Greater Jakarta (Jabodetabek) — every block you see is a real building.</p>
   <p class="note">≈ Building heights are estimates — the skyline is a sketch, not a survey.</p>
   <p class="credit">Data: Microsoft building footprints · © OpenStreetMap contributors</p>

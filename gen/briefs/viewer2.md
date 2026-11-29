@@ -1,4 +1,4 @@
-Rewrite the kota map viewer for city-scale tiled data. Output ONE complete file ```html site/index.html replacing the current version (included below for its style, start card, orbit and credits - keep them).
+Rewrite the fantasi map viewer for city-scale tiled data. Output ONE complete file ```html site/index.html replacing the current version (included below for its style, start card, orbit and credits - keep them).
 
 NEW DATA ARCHITECTURE (no more data/buildings.json / data/roads.json):
 - tiles/index.json: {"bbox":[106.68,-6.38,106.975,-6.08],"buildings":{"z":15,"tiles":[[x,y],...],"count":1491133},"roads":{"z":14,"tiles":[[x,y],...],"count":306254},"heights":"estimated"}
@@ -26,7 +26,7 @@ CURRENT site/index.html to restyle from:
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#070b13">
 <meta name="description" content="A 1:1 3D map of Green Pramuka City, Jakarta — MapLibre, no tiles, just our own data.">
-<title>kota — Jakarta at 1:1</title>
+<title>fantasi — Jakarta at 1:1</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@3.6.2/dist/maplibre-gl.css">
 <style>
   :root{
@@ -156,7 +156,7 @@ CURRENT site/index.html to restyle from:
 
 <section id="card" role="dialog" aria-label="About this map">
   <p class="kicker">Green Pramuka City</p>
-  <h1>kota — Jakarta at 1:1</h1>
+  <h1>fantasi — Jakarta at 1:1</h1>
   <p>A 1:1 3D slice of Green Pramuka City and its neighbours — every block you see is a real building.</p>
   <p class="note">≈ Building heights are estimates — the skyline is a sketch, not a survey.</p>
   <p class="credit">Data: Microsoft building footprints · © OpenStreetMap contributors</p>

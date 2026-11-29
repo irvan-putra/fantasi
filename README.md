@@ -6,7 +6,7 @@ The realm: 3,119 near buildings with lit windows and hip roofs plus ~9,500 insta
 
 It opens by itself — an eight-beat cinematic (title cards, no buttons) tuned for a budget phone (Galaxy A24 class): ~39 draw calls, ~226k triangles, DPR capped.
 
-Live: <https://vanipy.com/fantasi/> (old <https://vanipy.com/kota/> links redirect here). Style picker lab: <https://vanipy.com/fantasi/lab/style.html>.
+Live: <https://vanipy.com/fantasi/>. Style picker lab: <https://vanipy.com/fantasi/lab/style.html>.
 
 Earlier builds are preserved as tags: `archive-real-green-pramuka` (daylight city viewer), `archive-greater-jakarta` (816 MB Jabodetabek build, not served), and the MapLibre fantasy v1 in gh-pages history before the v2 promotion.
 
