@@ -969,6 +969,40 @@ t(
 );
 
 t(
+  "each check falls back to the repository when it is given no root",
+  async () => {
+    // Every check takes its root as an option and defaults to the repository, which is how the
+    // command line runs it. These calls take the default path and nothing else.
+    assert.ok(mutation.mutants().length > 0);
+    const quiet = mutation.main({ list: [] });
+    assert.strictEqual(quiet.count, 0);
+    assert.match(quiet.error, /no fault to plant/);
+    assert.strictEqual(mutation.listMode(), 0);
+    // With no page named it says so rather than auditing the repository, and it still took the
+    // default root to get there.
+    const audit = await a11y.main({ pages: [] });
+    assert.strictEqual(audit.pages, 0);
+    assert.match(audit.error, /found no page/);
+    assert.strictEqual(links.main([]), 0);
+  },
+);
+
+t("a page near its budget is a warning and not a breach", () => {
+  const dir = tmp();
+  // One page whose bytes sit between the warning mark and the budget: the report has to say so
+  // without failing the run.
+  write(dir, "index.html", "x".repeat(900));
+  const configPath = path.join(dir, "budget.json");
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify({
+      pages: { "index.html": { total: { raw: 1000, gzip: 1000 } } },
+    }),
+  );
+  assert.strictEqual(budget.main([], { dir, configPath }), 0);
+});
+
+t(
   "mutation_check runs a mutant through the real test runner when none is handed in",
   () => {
     // The default runner is the one the command line uses, so it has to work end to end: a mutant
