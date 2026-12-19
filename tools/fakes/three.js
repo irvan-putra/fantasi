@@ -10,6 +10,9 @@
 /** @type {{name: string, cache: Record<string, any>}[]} */
 const created = [];
 
+/** Every function the script handed to a material as onBeforeCompile, in the order it did. */
+const onBeforeCompileHooks = [];
+
 /**
  * Every universal object made so far, with the properties written on it. A test uses this to find
  * the object the script handed a callback to.
@@ -52,6 +55,7 @@ function makeUniversal(name) {
     },
     set(/** @type {any} */ t, /** @type {any} */ prop, /** @type {any} */ v) {
       cache[prop] = v;
+      if (prop === "onBeforeCompile") onBeforeCompileHooks.push(v);
       return true;
     },
     has() {
@@ -308,5 +312,14 @@ const THREE = makeUniversal("THREE");
 THREE.Clock = FakeClock;
 THREE.Vector3 = FakeVector3;
 
+THREE.__onBeforeCompileHooks = onBeforeCompileHooks;
+
 export default THREE;
-export { FakeClock, FakeVector3, allValues, created, findWith };
+export {
+  FakeClock,
+  FakeVector3,
+  allValues,
+  created,
+  findWith,
+  onBeforeCompileHooks,
+};

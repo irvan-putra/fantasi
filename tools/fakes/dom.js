@@ -415,6 +415,10 @@ function install(opts) {
     const clean = String(url).split("?")[0].replace(/^\.\//, "");
     fetched.push(clean);
     const file = path.join(root, clean);
+    // The caps file is the realm's own binary blob, and the page is written to survive a bad one:
+    // this answer is a body-less response of the wrong bytes, which is both of the ways a phone
+    // meets it (no content-length to measure the download by, and bytes the parser refuses).
+    const caps = clean === "caps.bin";
     const body = fs.readFileSync(file);
     const audio_ = clean.endsWith(".ogg") || clean.endsWith(".m4a");
     return {
@@ -422,26 +426,27 @@ function install(opts) {
       status: 200,
       headers: {
         get: (/** @type {string} */ h) =>
-          h === "content-length" ? String(body.length) : null,
+          h === "content-length" && !caps ? String(body.length) : null,
       },
       // The scene and the caps arrive as a stream, which is the branch the loader takes on a real
       // connection; an audio file arrives whole, which is the other branch.
-      body: audio_
-        ? null
-        : {
-            /** @returns {any} */
-            getReader() {
-              let done = false;
-              return {
-                /** @returns {Promise<{done: boolean, value?: Uint8Array}>} */
-                read: async () => {
-                  if (done) return { done: true };
-                  done = true;
-                  return { done: false, value: new Uint8Array(body) };
-                },
-              };
+      body:
+        audio_ || caps
+          ? null
+          : {
+              /** @returns {any} */
+              getReader() {
+                let done = false;
+                return {
+                  /** @returns {Promise<{done: boolean, value?: Uint8Array}>} */
+                  read: async () => {
+                    if (done) return { done: true };
+                    done = true;
+                    return { done: false, value: new Uint8Array(body) };
+                  },
+                };
+              },
             },
-          },
       arrayBuffer: async () =>
         body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
       json: async () => JSON.parse(body.toString("utf8")),

@@ -1011,7 +1011,8 @@ t("the page script builds the realm, and the visit drives it", async () => {
   dom.fire("resize");
   // The sound button, both ways, and the score's own hooks.
   const sound = dom.element("sound");
-  for (const fn of sound.listeners.click || []) fn({ stopPropagation() {} });
+  for (let i = 0; i < 3; i++)
+    for (const fn of sound.listeners.click || []) fn({ stopPropagation() {} });
   const score = /** @type {any} */ (globalThis).__SCORE;
   assert.ok((score && score.running) !== undefined);
   if (score) {
@@ -1024,12 +1025,13 @@ t("the page script builds the realm, and the visit drives it", async () => {
   realm.__PAUSE(false);
   realm.__PAUSE();
   dom.runFrames(10, 2000);
-  // The hooks the realm hangs on the window for the lab pages and for a screenshot: the QA
-  // helpers that walk the loop and measure clearance, and the score's own methods.
-  const hooks = ["clipTest", "camTest", "lanes"];
-  for (const name of hooks)
+  // The hooks the realm hangs on the window for the lab pages and for a screenshot. Every one of
+  // them takes a step in milliseconds, so the test hands it a step the length of the loop: the walk
+  // runs once through, which is what the lines need, instead of nine thousand times.
+  const coarse = 1e9;
+  for (const name of ["clipTest", "camTest", "lanes"])
     if (realm.__FOLK && typeof realm.__FOLK[name] === "function")
-      realm.__FOLK[name]();
+      realm.__FOLK[name](coarse);
   for (const name of ["_legacy", "chime", "wake", "debug"])
     if (score && typeof score[name] === "function") score[name]();
   // The realm's own QA helpers: they walk the whole loop and measure clearance.
@@ -1043,6 +1045,16 @@ t("the page script builds the realm, and the visit drives it", async () => {
   realm.__CAMOVR = [1, 2, 3, 4, 5, 6];
   dom.runFrames(2, 1000);
   delete realm.__CAMOVR;
+  // The shader hooks three.js calls when it compiles the sky: a real compile hands them the
+  // program it is about to build, and they add their own uniforms to it.
+  for (const hook of run.THREE.__onBeforeCompileHooks || [])
+    hook({
+      uniforms: {},
+      vertexShader: "void main() {}",
+      fragmentShader: "void main() {}",
+    });
+  // The score's own timer: the chime is scheduled, not called, so give it a moment to fire.
+  await new Promise((resolve) => setTimeout(resolve, 120));
   // The shader hook three.js calls when it compiles the sky.
   for (const fn of run.THREE.findWith("onBeforeCompile"))
     fn("#include <begin>");
