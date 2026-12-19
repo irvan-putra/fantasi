@@ -1160,6 +1160,108 @@ t("a figure the close-up beats look at is kept off the path line", async () => {
   assert.strictEqual(folk.focusOk([0, 20, 0]), false);
 });
 
+t("the realm loads a scene served without a length to measure", () => {
+  // A server that answers without content-length is a phone case the loader has its own branch for:
+  // read the whole body at once instead of streaming it with a progress bar.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript({ noLength: true }).then((r) => {
+        console.log(JSON.stringify({
+          errors: r.errors.map((e) => e.message),
+          ready: globalThis.__READY === true,
+          fetched: r.dom.fetched.length,
+        }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.strictEqual(out.ready, true);
+  assert.ok(out.fetched > 0);
+});
+
+t("a sound that starts and stops at once leaves no track behind", () => {
+  // The track fetch is awaited, so a stop that lands during it must be noticed afterwards rather
+  // than building a source node for a score that is no longer running.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript().then(async (r) => {
+        globalThis.__SCORE.start();
+        globalThis.__SCORE.stop();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        console.log(JSON.stringify({
+          errors: r.errors.map((e) => e.message),
+          sound: r.dom.element("sound").textContent,
+          buffers: r.dom.audio.made.bufferSource || 0,
+        }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.strictEqual(out.sound, "\u{1F507}");
+  assert.strictEqual(
+    out.buffers,
+    0,
+    "no track was started for a score that stopped",
+  );
+});
+
+t("the score falls back to the synth chimes when its track is missing", () => {
+  // The track is fetched when the sound starts, and a phone without the file takes the catch:
+  // the legacy pad, then a chime, which schedules the next one. A process of its own, because the
+  // realm builds once.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript({ noScore: true }).then(async (r) => {
+        globalThis.__SCORE.start();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        console.log(JSON.stringify({
+          errors: r.errors.map((e) => e.message),
+          oscillators: (r.dom.audio.made.oscillator || 0),
+          sound: r.dom.element("sound").textContent,
+        }));
+        // The fallback chime schedules the next one, so the child would never be idle.
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.ok(out.oscillators > 0, "the fallback chime played");
+  assert.strictEqual(out.sound, "\u{1F50A}");
+});
+
+t("the score stops its track and follows the light", async () => {
+  const run = await page.loadPageScript();
+  assert.deepStrictEqual(run.errors, []);
+  const score = /** @type {any} */ (globalThis).__SCORE;
+  score.start();
+  // The track loads asynchronously, so give it the moment a phone would take.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  score.nightfall(0.4);
+  score.stop();
+  // A second start that stops before the track has been re-created: the loop must notice it is no
+  // longer running and leave the filter alone.
+  score.start();
+  score.stop();
+  assert.strictEqual(run.dom.element("sound").textContent, "\u{1F507}");
+});
+
 t("a far section in the scene puts houses on the ground", () => {
   // The baked scene's far section is empty, so the block that draws distant houses off it never
   // runs and its loop is dead weight in a coverage report. A scene with two houses in it is the

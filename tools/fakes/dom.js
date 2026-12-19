@@ -307,7 +307,7 @@ function makeAudio() {
 
 /**
  * Install the fake browser on the global object, with the realm's own files behind fetch.
- * @param {{root?: string, now?: () => number, capsShort?: boolean, far?: number}} [opts]
+ * @param {{root?: string, now?: () => number, capsShort?: boolean, far?: number, noScore?: boolean, noLength?: boolean, stopThrows?: boolean}} [opts]
  * @returns {{
  *   elements: Map<string, FakeElement>,
  *   listeners: Record<string, Function[]>,
@@ -424,6 +424,19 @@ function install(opts) {
     // this answer is a body-less response of the wrong bytes, which is both of the ways a phone
     // meets it (no content-length to measure the download by, and bytes the parser refuses).
     const caps = clean === "caps.bin";
+    // The score is fetched when the sound starts, and the page has a fallback for the case where it
+    // cannot be: a 404 is how a phone meets a score file that did not ship.
+    if (o.noScore && clean.startsWith("score.")) {
+      return {
+        ok: false,
+        status: 404,
+        headers: { get: () => null },
+        body: null,
+        arrayBuffer: async () => new ArrayBuffer(0),
+        json: async () => ({}),
+        text: async () => "",
+      };
+    }
     /** @type {Buffer} */
     let body = fs.readFileSync(file);
     if (far && clean === "scene.bin") {
@@ -460,7 +473,9 @@ function install(opts) {
       status: 200,
       headers: {
         get: (/** @type {string} */ h) =>
-          h === "content-length" && !caps ? String(body.length) : null,
+          h === "content-length" && !caps && !o.noLength
+            ? String(body.length)
+            : null,
       },
       // The scene and the caps arrive as a stream, which is the branch the loader takes on a real
       // connection; an audio file arrives whole, which is the other branch.

@@ -20,7 +20,7 @@ const ROOT = path.join(__dirname, "..");
 
 /**
  * Load the page script against the fakes.
- * @param {{script?: string, root?: string, capsShort?: boolean, refuseContour?: boolean, far?: number}} [opts]
+ * @param {{script?: string, root?: string, capsShort?: boolean, refuseContour?: boolean, far?: number, noScore?: boolean, noLength?: boolean}} [opts]
  * @returns {Promise<{dom: any, THREE: any, clock: any, errors: Error[]}>}
  */
 async function loadPageScript(opts) {
@@ -32,6 +32,8 @@ async function loadPageScript(opts) {
     root,
     capsShort: o.capsShort,
     far: o.far,
+    noScore: o.noScore,
+    noLength: o.noLength,
   });
   const three = await import("./fakes/three.js");
   three.ShapeUtils.refuseOnce = !!o.refuseContour;
