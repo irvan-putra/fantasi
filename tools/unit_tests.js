@@ -968,6 +968,14 @@ t(
   },
 );
 
+t("mutation_check.entry runs the list when it is not asked to print it", () => {
+  const dir = tmp();
+  write(dir, "tools/mutants.json", JSON.stringify({ mutants: [] }));
+  // No list at all is a finding: the check has nothing to plant, so it fails rather than passing
+  // quietly. What this test is for is that entry reaches cli when --list is absent.
+  assert.strictEqual(mutation.entry([], { root: dir, runCheck: () => 0 }), 1);
+});
+
 t(
   "mutation_check.cli runs the repository's list with a runner handed in",
   () => {
@@ -1160,6 +1168,60 @@ t("a figure the close-up beats look at is kept off the path line", async () => {
   assert.strictEqual(folk.focusOk([0, 20, 0]), false);
 });
 
+t(
+  "the route checks find a camera path that goes through a building",
+  async () => {
+    await page.loadPageScript();
+    const folk = /** @type {any} */ (globalThis).__FOLK;
+    const w = /** @type {any} */ (globalThis);
+    // Under a roof at street level: the state the route checks exist to rule out, handed to them
+    // through the same override the render loop honours.
+    w.__CAMOVR = [210, 5, 40, 220, 5, 60];
+    try {
+      const walls = folk.wallTest(2000);
+      assert.ok(
+        walls.inside > 0,
+        "the wall check finds the sample under a roof",
+      );
+      assert.ok(walls.bad.length > 0);
+      // The hall's own bounds, above its lintel.
+      w.__CAMOVR = [210, 11.8, -75, 200, 5, -60];
+      const hall = folk.hallTest(2000);
+      assert.ok(hall.inHall > 0);
+      assert.ok(
+        hall.bad > 0,
+        "the hall check finds the sample above the lintel",
+      );
+      w.__CAMOVR = [210, 5, 40, 220, 5, 60];
+      const cam = folk.camTest(2000);
+      assert.ok(cam.inside > 0);
+      assert.ok(cam.bad.length > 0);
+    } finally {
+      delete w.__CAMOVR;
+    }
+  },
+);
+
+t(
+  "the route checks find a camera path that passes close to a roof",
+  async () => {
+    await page.loadPageScript();
+    const folk = /** @type {any} */ (globalThis).__FOLK;
+    const w = /** @type {any} */ (globalThis);
+    // A step off a roof edge, low enough that the ring around the sample finds the roof above it.
+    w.__CAMOVR = [206, 5, 38, 220, 5, 60];
+    try {
+      const walls = folk.wallTest(2000);
+      assert.ok(
+        walls.tight > 0,
+        "the wall check finds the squeeze beside the hall",
+      );
+    } finally {
+      delete w.__CAMOVR;
+    }
+  },
+);
+
 t("the realm loads a scene served without a length to measure", () => {
   // A server that answers without content-length is a phone case the loader has its own branch for:
   // read the whole body at once instead of streaming it with a progress bar.
@@ -1215,6 +1277,32 @@ t("a sound that starts and stops at once leaves no track behind", () => {
     0,
     "no track was started for a score that stopped",
   );
+});
+
+t("a track that refuses to stop is still let go", () => {
+  // The node's own stop can throw when it has already been stopped, and the score has to keep
+  // going rather than leave the source in place.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript({ stopThrows: true }).then(async (r) => {
+        globalThis.__SCORE.start();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        globalThis.__SCORE.stop();
+        console.log(JSON.stringify({
+          errors: r.errors.map((e) => e.message),
+          sound: r.dom.element("sound").textContent,
+        }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.strictEqual(out.sound, "\u{1F507}");
 });
 
 t("the score falls back to the synth chimes when its track is missing", () => {

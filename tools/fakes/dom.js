@@ -171,7 +171,11 @@ function makeElement(id) {
  * The audio graph: nodes that connect to each other and oscillators that start and stop. It records
  * what was made, so a test can see the score build its voices.
  */
-function makeAudio() {
+/**
+ * @param {{stopThrows?: boolean}} [opts]
+ */
+function makeAudio(opts) {
+  const o = opts || {};
   /** @type {Record<string, number>} */
   const made = {};
   /** @param {string} name */
@@ -216,7 +220,10 @@ function makeAudio() {
       buffer: null,
       onended: null,
       start() {},
-      stop() {},
+      stop() {
+        // A node can be stopped twice on a phone, and the page guards its own stop for that.
+        if (o.stopThrows) throw new Error("the node is already stopped");
+      },
     };
     return n;
   };
@@ -338,7 +345,7 @@ function install(opts) {
   const intervals = [];
   /** @type {string[]} */
   const fetched = [];
-  const audio = makeAudio();
+  const audio = makeAudio({ stopThrows: o.stopThrows });
 
   /**
    * @param {string} id

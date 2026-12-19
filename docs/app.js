@@ -3260,6 +3260,12 @@ const _flyStarts = (() => {
   return a;
 })();
 function camAt(ms) {
+  // QA only: ?cam=x,y,z,lookx,looky,lookz pins the camera, and the route checks have to see the
+  // same path the render does. A check whose failure branch can never be reached is not a check.
+  if (window.__CAMOVR) {
+    const c = window.__CAMOVR;
+    return { pos: [c[0], c[1], c[2]], look: [c[3], c[4], c[5]], keyIdx: 0 };
+  }
   const t = _loopT(ms),
     N = KEYS.length;
   for (let i = 0; i < N; i++) {
@@ -4776,6 +4782,7 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
       geoF.attributes.aAct.setXY(i, o.ph, o.mode);
       o.im = im;
       o.i = i;
+      animated.push(o);
       const s = SC[race] * (o.w === "g" ? 1 : 1.3);
       dummy.position.set(o.x, o.y, o.z);
       dummy.rotation.set(0, o.yaw, 0);

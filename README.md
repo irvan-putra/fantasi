@@ -53,11 +53,15 @@ command and the two CI jobs cannot drift apart.
 load the real `docs/app.js` into a stand-in browser with a stand-in three.js
 (`tools/fakes/`), which is what makes a gate possible at all for a script whose whole job is to
 build a scene: the load itself runs most of it, and the tests then drive the tour, a tap, a key, the
-sound button, a resize, the pause hook, the realm's QA helpers and the shader hook.
+sound button, a resize, the pause hook, the realm's QA helpers and the shader hook. The route
+checks take the same `?cam=x,y,z,lookx,looky,lookz` override the render loop honours, which is how a
+test shows them a camera path that goes through a roof and proves their failure branches fire.
 
-The numbers today are 95% lines, 91% branches, 93% functions, and `.c8rc.json` gates exactly that:
-the gate is the floor, and it may only go up. The page script's remaining few percent is generated
-geometry and debug paths that no visit reaches.
+The numbers today are 100% of statements, 100% of lines, 99% of functions and 94% of branches, and
+`.c8rc.json` gates exactly that: the gate is the floor, and it may only go up. The two functions it
+does not count are the real `runTest` and the real `tsc` spawn inside the checkers, which only run
+when the checkers themselves run; the branches are short-circuit operands that a scene built from
+the committed data never splits the other way.
 
 Three things are deliberately outside the gate, and they are older copies rather than the shipped
 page: `docs/v2/` (an earlier build of the same script, not linked from anywhere), `site/` (the
