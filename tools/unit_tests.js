@@ -1342,6 +1342,58 @@ t("the camera path wraps backwards to the end of the loop", async () => {
   assert.deepStrictEqual(at.pos, wrapped.pos);
 });
 
+t("the sound button starts a stopped score and wakes a running one", () => {
+  // The button is registered on the first load's element, so this needs a process of its own: a
+  // second load in the same process installs a fresh stand-in the page never wrote to.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript().then((r) => {
+        const score = globalThis.__SCORE;
+        const button = r.dom.element("sound");
+        const click = () => {
+          for (const fn of button.listeners.click || []) fn({ stopPropagation() {} });
+        };
+        const seen = [];
+        click();
+        seen.push(score.running);
+        click();
+        seen.push(score.running);
+        click();
+        seen.push(score.running, score.debug().state);
+        console.log(JSON.stringify({ errors: r.errors.map((e) => e.message), seen }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  // The first press only flips the intent, the second starts the score, the third wakes it.
+  assert.deepStrictEqual(out.seen, [false, true, true, "running"]);
+});
+
+t(
+  "the folk checks count a roof and a balcony figure that stand up",
+  async () => {
+    await page.loadPageScript();
+    const folk = /** @type {any} */ (globalThis).__FOLK;
+    const items = folk.items;
+    const placed = items.length;
+    // A roof figure inside the roof it sits on, and a balcony figure standing rather than sitting:
+    // the two counters the ground check keeps, and the roof arm of the clip check.
+    items.push({ w: "r", x: 0, y: -1000, z: 0, lx: 0, race: "human", mode: 1 });
+    items.push({ w: "b", x: 0, y: -1000, z: 0, lx: 1, race: "human", mode: 1 });
+    const clip = folk.clipTest();
+    const ground = folk.groundTest();
+    items.splice(placed, 2);
+    assert.ok(clip.roof >= 1, "the clip check finds the roof figure");
+    assert.ok(ground.standingRoofBalc >= 2, "both stand rather than sit");
+  },
+);
+
 t("the sound wakes a context that has fallen asleep", async () => {
   await page.loadPageScript();
   const score = /** @type {any} */ (globalThis).__SCORE;
@@ -1442,6 +1494,7 @@ t("a track that refuses to stop is still let go", () => {
         console.log(JSON.stringify({
           errors: r.errors.map((e) => e.message),
           sound: r.dom.element("sound").textContent,
+          track: globalThis.__SCORE.debug().track,
         }));
         process.exit(0);
       });`,
@@ -1452,6 +1505,7 @@ t("a track that refuses to stop is still let go", () => {
   const out = JSON.parse(probe.stdout);
   assert.deepStrictEqual(out.errors, []);
   assert.strictEqual(out.sound, "\u{1F507}");
+  assert.strictEqual(out.track, "loaded");
 });
 
 t("a browser with no Web Audio says so instead of starting", () => {
@@ -1468,6 +1522,9 @@ t("a browser with no Web Audio says so instead of starting", () => {
           status: globalThis.__SCORE.debug().track,
           sound: r.dom.element("sound").textContent,
         }));
+        // Both of these have to survive there being no context at all.
+        globalThis.__SCORE.nightfall(0.4);
+        globalThis.__SCORE.wake();
         process.exit(0);
       });`,
     ],
@@ -1576,6 +1633,8 @@ t("the score falls back to the synth chimes when its track is missing", () => {
           oscillators: (r.dom.audio.made.oscillator || 0),
           sound: r.dom.element("sound").textContent,
         }));
+        // Stopping has to cancel the chime that is already scheduled.
+        globalThis.__SCORE.stop();
         // The fallback chime schedules the next one, so the child would never be idle.
         process.exit(0);
       });`,
