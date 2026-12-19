@@ -1106,6 +1106,25 @@ t(
   },
 );
 
+t("a merged geometry carries the vertices it merged", async () => {
+  const run = await page.loadPageScript();
+  assert.deepStrictEqual(run.errors, []);
+  const three = await import("./fakes/three.js");
+  // The tree is four shapes merged into one geometry with a colour per vertex. A stand-in whose
+  // position array was empty made that merge copy nothing, so nothing could check it.
+  const merged = three.geometries.find(
+    (g) => g.attributes.color && g.attributes.color.count > 3,
+  );
+  assert.ok(
+    merged,
+    "one geometry carries per-vertex colour for more than one triangle",
+  );
+  assert.strictEqual(
+    merged.attributes.position.count,
+    merged.attributes.color.count,
+  );
+});
+
 t("page_script hands back the error when the script cannot load", async () => {
   const run = await page.loadPageScript({ script: "no-such-script.js" });
   assert.strictEqual(run.errors.length, 1);

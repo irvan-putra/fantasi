@@ -333,7 +333,212 @@ const ShapeUtils = {
   },
 };
 
+/**
+ * A geometry that carries real vertices. Everything else in this file answers with another
+ * stand-in, but the script merges geometries and writes per-vertex colours, and both read the
+ * position array back out: a stand-in whose array is empty leaves those loops unexercised and
+ * makes a merge test assert on nothing. One triangle is enough for both.
+ */
+class FakeBufferAttribute {
+  /**
+   * @param {Float32Array|Uint32Array|number[]} array
+   * @param {number} itemSize
+   */
+  constructor(array, itemSize) {
+    this.array = array;
+    this.itemSize = itemSize;
+    this.count = array.length / itemSize;
+    this.needsUpdate = false;
+  }
+
+  /** @param {number} i @param {number} x @param {number} y @returns {this} */
+  setXY(i, x, y) {
+    this.array[i * 2] = x;
+    this.array[i * 2 + 1] = y;
+    return this;
+  }
+
+  /** @param {number} i @param {number} x @param {number} y @param {number} z @returns {this} */
+  setXYZ(i, x, y, z) {
+    this.array[i * 3] = x;
+    this.array[i * 3 + 1] = y;
+    this.array[i * 3 + 2] = z;
+    return this;
+  }
+
+  /** @param {number} i @param {number} v @returns {this} */
+  setX(i, v) {
+    this.array[i * this.itemSize] = v;
+    return this;
+  }
+
+  /** @param {number} i @param {number} v @returns {this} */
+  setY(i, v) {
+    this.array[i * this.itemSize + 1] = v;
+    return this;
+  }
+
+  /** @param {number} i @param {number} v @returns {this} */
+  setZ(i, v) {
+    this.array[i * this.itemSize + 2] = v;
+    return this;
+  }
+
+  /** @param {number} i @returns {number} */
+  getX(i) {
+    return this.array[i * this.itemSize];
+  }
+
+  /** @param {number} i @returns {number} */
+  getY(i) {
+    return this.array[i * this.itemSize + 1];
+  }
+
+  /** @param {number} i @returns {number} */
+  getZ(i) {
+    return this.array[i * this.itemSize + 2];
+  }
+}
+
+/** Every stand-in geometry made so far, for a test that checks what a merge produced. */
+const geometries = [];
+
+class FakeBufferGeometry {
+  constructor() {
+    geometries.push(this);
+    /** @type {Record<string, FakeBufferAttribute>} */
+    this.attributes = {
+      position: new FakeBufferAttribute(
+        new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+        3,
+      ),
+      normal: new FakeBufferAttribute(
+        new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        3,
+      ),
+    };
+    /** @type {FakeBufferAttribute|null} */
+    this.index = null;
+    this.instanceCount = 0;
+    this.morphAttributes = {};
+    this.boundingSphere = null;
+    this.boundingBox = null;
+    this.userData = {};
+    this.groups = [];
+    this.drawRange = { start: 0, count: Infinity };
+  }
+
+  /** @param {string} name @param {FakeBufferAttribute} attr @returns {this} */
+  setAttribute(name, attr) {
+    this.attributes[name] = attr;
+    return this;
+  }
+
+  /** @param {string} name @returns {FakeBufferAttribute|undefined} */
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+
+  /** @param {FakeBufferAttribute} idx @returns {this} */
+  setIndex(idx) {
+    this.index = idx;
+    return this;
+  }
+
+  /** @param {string} name @returns {this} */
+  deleteAttribute(name) {
+    delete this.attributes[name];
+    return this;
+  }
+
+  /** @returns {FakeBufferGeometry} a copy with the index dropped, as the real one does */
+  toNonIndexed() {
+    const g = new FakeBufferGeometry();
+    g.attributes = { ...this.attributes };
+    g.index = null;
+    return g;
+  }
+
+  /** @returns {FakeBufferGeometry} */
+  clone() {
+    return this.toNonIndexed();
+  }
+
+  computeVertexNormals() {
+    return this;
+  }
+
+  computeBoundingSphere() {
+    return this;
+  }
+
+  center() {
+    return this;
+  }
+
+  scale() {
+    return this;
+  }
+
+  translate() {
+    return this;
+  }
+
+  rotateX() {
+    return this;
+  }
+
+  rotateY() {
+    return this;
+  }
+
+  rotateZ() {
+    return this;
+  }
+
+  applyMatrix4() {
+    return this;
+  }
+
+  dispose() {}
+}
+
+/** @type {Record<string, new () => FakeBufferGeometry>} */
+const geometryShapes = {};
+for (const name of [
+  "BoxGeometry",
+  "CircleGeometry",
+  "ConeGeometry",
+  "CylinderGeometry",
+  "DodecahedronGeometry",
+  "ExtrudeGeometry",
+  "IcosahedronGeometry",
+  "LatheGeometry",
+  "OctahedronGeometry",
+  "PlaneGeometry",
+  "RingGeometry",
+  "ShapeGeometry",
+  "SphereGeometry",
+  "TorusGeometry",
+  "TorusKnotGeometry",
+  "TubeGeometry",
+]) {
+  // A library shape is indexed, so a merge has to take the toNonIndexed branch.
+  geometryShapes[name] = class extends FakeBufferGeometry {
+    constructor() {
+      super();
+      this.index = new FakeBufferAttribute(new Uint32Array([0, 1, 2]), 1);
+    }
+  };
+}
+
 const THREE = makeUniversal("THREE");
+for (const [name, cls] of Object.entries(geometryShapes)) THREE[name] = cls;
+THREE.BufferGeometry = FakeBufferGeometry;
+THREE.InstancedBufferGeometry = FakeBufferGeometry;
+THREE.BufferAttribute = FakeBufferAttribute;
+THREE.InstancedBufferAttribute = FakeBufferAttribute;
+THREE.Float32BufferAttribute = FakeBufferAttribute;
 THREE.ShapeUtils = ShapeUtils;
 THREE.Clock = FakeClock;
 THREE.Vector3 = FakeVector3;
@@ -342,7 +547,10 @@ THREE.__onBeforeCompileHooks = onBeforeCompileHooks;
 
 export default THREE;
 export {
+  FakeBufferAttribute,
+  FakeBufferGeometry,
   FakeClock,
+  geometries,
   ShapeUtils,
   FakeVector3,
   allValues,
