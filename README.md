@@ -57,11 +57,10 @@ sound button, a resize, the pause hook, the realm's QA helpers and the shader ho
 checks take the same `?cam=x,y,z,lookx,looky,lookz` override the render loop honours, which is how a
 test shows them a camera path that goes through a roof and proves their failure branches fire.
 
-The numbers today are 100% of statements, 100% of lines, 99% of functions and 94% of branches, and
-`.c8rc.json` gates exactly that: the gate is the floor, and it may only go up. The two functions it
-does not count are the real `runTest` and the real `tsc` spawn inside the checkers, which only run
-when the checkers themselves run; the branches are short-circuit operands that a scene built from
-the committed data never splits the other way.
+The numbers today are 100% of statements, 100% of lines and 100% of functions, and 94.6% of
+branches; `.c8rc.json` gates exactly that, and the gate is the floor. The branches it does not count
+are short-circuit operands and defaults that a scene built from the committed data never takes the
+other way, plus the browser driver's error paths, which need a browser to fail.
 
 Three things are deliberately outside the gate, and they are older copies rather than the shipped
 page: `docs/v2/` (an earlier build of the same script, not linked from anywhere), `site/` (the

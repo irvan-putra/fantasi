@@ -4,7 +4,7 @@
   "exclude": ["tools/unit_tests.js", "tools/fakes/**", "tools/loader.mjs"],
   "check-coverage": true,
   "lines": 100,
-  "functions": 99,
+  "functions": 100,
   "branches": 94,
   "statements": 100,
   "reporter": ["text"]

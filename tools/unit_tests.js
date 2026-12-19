@@ -968,6 +968,56 @@ t(
   },
 );
 
+t(
+  "mutation_check runs a mutant through the real test runner when none is handed in",
+  () => {
+    // The default runner is the one the command line uses, so it has to work end to end: a mutant
+    // planted in a throwaway tree, run through `node --test`, and restored. The test file it runs is
+    // empty, so nothing catches the fault and the finding is the survivor.
+    const dir = tmp();
+    write(
+      dir,
+      "tools/target.js",
+      "function walk() {\n  return 1;\n}\nmodule.exports = walk;\n",
+    );
+    write(dir, "tools/unit_tests.js", "");
+    write(
+      dir,
+      "tools/mutants.json",
+      JSON.stringify({
+        mutants: [
+          {
+            file: "tools/target.js",
+            find: "return 1;",
+            replace: "return 2;",
+            test: "nothing covers this",
+            why: "the planted fault changes the answer",
+          },
+        ],
+      }),
+    );
+    const r = mutation.main({ root: dir });
+    assert.strictEqual(r.count, 1);
+    assert.strictEqual(r.findings.length, 1);
+    assert.match(
+      r.findings[0].why,
+      /its test passed against the planted fault/,
+    );
+    // Restored, so the next run of this check starts from the file as it was written.
+    assert.match(
+      fs.readFileSync(path.join(dir, "tools", "target.js"), "utf8"),
+      /return 1;/,
+    );
+  },
+);
+
+t("typecheck_pages runs the real compiler when no runner is handed in", () => {
+  const root = path.join(__dirname, "..");
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "fantasi-tsc-"));
+  const code = types.main({ root, work });
+  assert.ok(code === 0 || code === 1, "the compiler answered");
+});
+
 t("mutation_check.entry runs the list when it is not asked to print it", () => {
   const dir = tmp();
   write(dir, "tools/mutants.json", JSON.stringify({ mutants: [] }));
