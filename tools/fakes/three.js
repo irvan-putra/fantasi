@@ -420,10 +420,15 @@ class FakeBufferGeometry {
     /** @type {FakeBufferAttribute|null} */
     this.index = null;
     this.instanceCount = 0;
+    /** @type {Record<string, FakeBufferAttribute[]>} */
     this.morphAttributes = {};
+    /** @type {object|null} */
     this.boundingSphere = null;
+    /** @type {object|null} */
     this.boundingBox = null;
+    /** @type {Record<string, any>} */
     this.userData = {};
+    /** @type {object[]} */
     this.groups = [];
     this.drawRange = { start: 0, count: Infinity };
   }

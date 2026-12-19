@@ -1113,7 +1113,8 @@ t("a merged geometry carries the vertices it merged", async () => {
   // The tree is four shapes merged into one geometry with a colour per vertex. A stand-in whose
   // position array was empty made that merge copy nothing, so nothing could check it.
   const merged = three.geometries.find(
-    (g) => g.attributes.color && g.attributes.color.count > 3,
+    (/** @type {any} */ g) =>
+      g.attributes.color && g.attributes.color.count > 3,
   );
   assert.ok(
     merged,
