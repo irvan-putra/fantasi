@@ -3033,17 +3033,7 @@ function tickCrowd(t) {
 
 // ---------------- beats / camera (closed seamless loop) ----------------
 // v23q street-level beats: descend through a clear air column, walk a verified-clear lane, climb out again
-const _beat = (
-  title,
-  note,
-  a0,
-  b0,
-  look0,
-  look1,
-  walk,
-  H = 62,
-  lift = 0,
-) => {
+const _beat = (title, note, a0, b0, look0, look1, walk, H = 62, lift = 0) => {
   // v23az: columns look slightly down the lane (never top-down)
   const a = a0,
     b = b0;
