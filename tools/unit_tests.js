@@ -1527,6 +1527,9 @@ t(
     assert.strictEqual(qa.chimeReady(true, null), false);
     assert.strictEqual(qa.chimeReady(false, {}), false);
     assert.strictEqual(qa.chimeReady(true, {}), true);
+    // The chime's octave is a roll, not the clock: low goes up an octave, high stays.
+    assert.strictEqual(qa.chimeOctave(0.1), 2);
+    assert.strictEqual(qa.chimeOctave(0.9), 1);
     assert.strictEqual(qa.ctxTime(null), 0);
     assert.strictEqual(qa.ctxTime({ currentTime: 1.5 }), 1.5);
     // A score that never started counts from zero, so the elapsed time is the whole clock.

@@ -3091,6 +3091,15 @@ function ctxTime(c) {
 }
 
 /**
+ * The octave a chime lands in: now and then one up, so the chimes are not the same twice.
+ * @param {number} roll
+ * @returns {number}
+ */
+function chimeOctave(roll) {
+  return roll < 0.3 ? 2 : 1;
+}
+
+/**
  * Milliseconds since the score started; a score that never started counts from zero.
  * @param {number} [t0]
  * @returns {number}
@@ -3466,7 +3475,7 @@ const Score = (() => {
     if (!chimeReady(running, ctx)) return;
     const f =
       SCALE[Math.floor(Math.random() * SCALE.length)] *
-      (Math.random() < 0.3 ? 2 : 1);
+      chimeOctave(Math.random());
     const o = ctx.createOscillator();
     o.type = "sine";
     o.frequency.value = f;
@@ -5961,6 +5970,7 @@ window.__QA = {
   wallFace,
   swayCrowd,
   chimeReady,
+  chimeOctave,
   ctxTime,
   startedFor,
 };
