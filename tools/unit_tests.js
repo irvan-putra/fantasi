@@ -976,13 +976,13 @@ t(
     assert.ok(mutation.mutants().length > 0);
     const quiet = mutation.main({ list: [] });
     assert.strictEqual(quiet.count, 0);
-    assert.match(quiet.error, /no fault to plant/);
+    assert.match(String(quiet.error), /no fault to plant/);
     assert.strictEqual(mutation.listMode(), 0);
     // With no page named it says so rather than auditing the repository, and it still took the
     // default root to get there.
     const audit = await a11y.main({ pages: [] });
     assert.strictEqual(audit.pages, 0);
-    assert.match(audit.error, /found no page/);
+    assert.match(String(audit.error), /found no page/);
     assert.strictEqual(links.main([]), 0);
   },
 );
