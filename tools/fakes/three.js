@@ -311,7 +311,30 @@ class FakeVector3 {
   }
 }
 
+/**
+ * The triangulator the realm calls for each cap. Real enough to answer with a triangle, and able
+ * to refuse once on request: a contour the real one cannot triangulate is a state the page is
+ * written to survive, and a test has to be able to hand it one.
+ */
+const ShapeUtils = {
+  /** @type {boolean} */
+  refuseOnce: false,
+  /**
+   * The contour and the holes are not read: the answer is one triangle whatever they are, which is
+   * enough for the geometry the page builds and keeps the stand-in honest about being a stand-in.
+   * @returns {number[][]}
+   */
+  triangulateShape() {
+    if (ShapeUtils.refuseOnce) {
+      ShapeUtils.refuseOnce = false;
+      throw new Error("the contour cannot be triangulated");
+    }
+    return [[0, 1, 2]];
+  },
+};
+
 const THREE = makeUniversal("THREE");
+THREE.ShapeUtils = ShapeUtils;
 THREE.Clock = FakeClock;
 THREE.Vector3 = FakeVector3;
 
@@ -320,6 +343,7 @@ THREE.__onBeforeCompileHooks = onBeforeCompileHooks;
 export default THREE;
 export {
   FakeClock,
+  ShapeUtils,
   FakeVector3,
   allValues,
   created,

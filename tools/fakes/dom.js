@@ -307,7 +307,7 @@ function makeAudio() {
 
 /**
  * Install the fake browser on the global object, with the realm's own files behind fetch.
- * @param {{root?: string, now?: () => number}} [opts]
+ * @param {{root?: string, now?: () => number, capsShort?: boolean}} [opts]
  * @returns {{
  *   elements: Map<string, FakeElement>,
  *   listeners: Record<string, Function[]>,
@@ -448,7 +448,14 @@ function install(opts) {
               },
             },
       arrayBuffer: async () =>
-        body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
+        // A caps file whose header promises more than the bytes carry: the parser reads past the
+        // end and throws, which is the state the page's own catch is for.
+        caps && o.capsShort
+          ? new Uint8Array([1, 0, 0, 0]).buffer
+          : body.buffer.slice(
+              body.byteOffset,
+              body.byteOffset + body.byteLength,
+            ),
       json: async () => JSON.parse(body.toString("utf8")),
       text: async () => body.toString("utf8"),
     };

@@ -5,6 +5,7 @@ const assert = require("assert"),
   fs = require("fs"),
   os = require("os"),
   path = require("path"),
+  { spawnSync } = require("child_process"),
   { after, test: t } = require("node:test");
 
 // The realm's score loads its track without waiting for it, and the fallback when that fails is
@@ -1020,6 +1021,12 @@ t("the page script builds the realm, and the visit drives it", async () => {
       if (typeof score[hook] === "function") score[hook]();
     for (const fn of sound.listeners.click || []) fn({ stopPropagation() {} });
   }
+  // The sound toggle, once the clock is past the 1.5 s window where a tap only unlocks audio:
+  // the first click mutes, the second starts the score again, which is the other half of the same
+  // button.
+  dom.runFrames(10, 2000);
+  for (let i = 0; i < 2; i++)
+    for (const fn of sound.listeners.click || []) fn({ stopPropagation() {} });
   // The pause hook the lab pages call, both ways.
   realm.__PAUSE(true);
   realm.__PAUSE(false);
@@ -1060,6 +1067,44 @@ t("the page script builds the realm, and the visit drives it", async () => {
     fn("#include <begin>");
   assert.ok(dom.elements.size > 0);
 });
+
+t(
+  "the realm survives a contour it cannot triangulate and a caps file that lies",
+  () => {
+    // The realm builds once per process, so each of these states gets a process of its own: a child
+    // that loads the page with one thing wrong and says what came out of it.
+    /**
+     * @param {string} opts
+     * @returns {{status: number|null, stdout: string, stderr: string}}
+     */
+    const probe = (opts) =>
+      spawnSync(
+        process.execPath,
+        [
+          "-e",
+          `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript(${opts}).then((r) => {
+          console.log(JSON.stringify({
+            errors: r.errors.map((e) => e.message),
+            frames: r.dom.frames.length,
+            caps: typeof globalThis.__CAPS,
+          }));
+        });`,
+        ],
+        { encoding: "utf8" },
+      );
+    const refused = probe("{ refuseContour: true }");
+    assert.strictEqual(refused.status, 0, refused.stderr);
+    const a = JSON.parse(refused.stdout);
+    assert.deepStrictEqual(a.errors, []);
+    assert.ok(a.frames > 0);
+    const short = probe("{ capsShort: true }");
+    assert.strictEqual(short.status, 0, short.stderr);
+    const b = JSON.parse(short.stdout);
+    assert.deepStrictEqual(b.errors, []);
+    assert.ok(b.frames > 0);
+    assert.strictEqual(b.caps, "undefined");
+  },
+);
 
 t("page_script hands back the error when the script cannot load", async () => {
   const run = await page.loadPageScript({ script: "no-such-script.js" });
