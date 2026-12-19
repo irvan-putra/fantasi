@@ -10,7 +10,10 @@
 /** @type {{name: string, cache: Record<string, any>}[]} */
 const created = [];
 
-/** Every function the script handed to a material as onBeforeCompile, in the order it did. */
+/**
+ * Every function the script handed to a material as onBeforeCompile, in the order it did.
+ * @type {((shader: {uniforms: Record<string, any>, vertexShader: string, fragmentShader: string}) => void)[]}
+ */
 const onBeforeCompileHooks = [];
 
 /**
