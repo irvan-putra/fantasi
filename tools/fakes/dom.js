@@ -102,6 +102,10 @@ function canvasContext() {
  * @param {string} id
  * @returns {FakeElement}
  */
+/** What the audio element answers to canPlayType, set by install for a browser that plays nothing. */
+let canPlayAnswer = "probably";
+
+/** @param {string} id */
 function makeElement(id) {
   /** @type {Record<string, Function[]>} */
   const listeners = {};
@@ -144,7 +148,7 @@ function makeElement(id) {
       listeners[type] = (listeners[type] || []).filter((f) => f !== fn);
     },
     getContext: () => canvasContext(),
-    canPlayType: () => "probably",
+    canPlayType: () => canPlayAnswer,
     play: () => Promise.resolve(),
     pause() {},
     load() {},
@@ -172,7 +176,7 @@ function makeElement(id) {
  * what was made, so a test can see the score build its voices.
  */
 /**
- * @param {{stopThrows?: boolean}} [opts]
+ * @param {{stopThrows?: boolean, audioState?: string}} [opts]
  */
 function makeAudio(opts) {
   const o = opts || {};
@@ -232,7 +236,7 @@ function makeAudio(opts) {
     context: class {
       constructor() {
         this.currentTime = 0;
-        this.state = "running";
+        this.state = o.audioState || "running";
         this.sampleRate = 44100;
         this.destination = node();
       }
@@ -302,6 +306,7 @@ function makeAudio(opts) {
       }
       /** @returns {Promise<void>} */
       resume() {
+        this.state = "running";
         return Promise.resolve();
       }
       /** @returns {Promise<void>} */
@@ -314,7 +319,7 @@ function makeAudio(opts) {
 
 /**
  * Install the fake browser on the global object, with the realm's own files behind fetch.
- * @param {{root?: string, now?: () => number, capsShort?: boolean, far?: number, noScore?: boolean, noLength?: boolean, stopThrows?: boolean}} [opts]
+ * @param {{root?: string, now?: () => number, capsShort?: boolean, far?: number, noScore?: boolean, noLength?: boolean, stopThrows?: boolean, noAudio?: boolean, audioState?: string, canPlay?: string, search?: string, dpr?: number, failFetch?: string}} [opts]
  * @returns {{
  *   elements: Map<string, FakeElement>,
  *   listeners: Record<string, Function[]>,
@@ -345,7 +350,10 @@ function install(opts) {
   const intervals = [];
   /** @type {string[]} */
   const fetched = [];
-  const audio = makeAudio({ stopThrows: o.stopThrows });
+  const audio = makeAudio({
+    stopThrows: o.stopThrows,
+    audioState: o.audioState,
+  });
 
   /**
    * @param {string} id
@@ -390,10 +398,12 @@ function install(opts) {
   g.window = globalThis;
   g.innerWidth = 412;
   g.innerHeight = 892;
-  g.devicePixelRatio = 2;
+  // A screen that reports no pixel ratio at all, which is what the page's fallback is for.
+  g.devicePixelRatio = o.dpr === undefined ? 2 : o.dpr;
   g.addEventListener = addEventListener;
   g.removeEventListener = () => {};
-  g.location = { search: "", href: "http://localhost/", hash: "" };
+  g.location = { search: o.search || "", href: "http://localhost/", hash: "" };
+  if (o.canPlay !== undefined) canPlayAnswer = o.canPlay;
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
     get: () => ({
@@ -404,8 +414,12 @@ function install(opts) {
   });
   g.matchMedia = () => ({ matches: false, addEventListener() {} });
   g.performance = performance;
-  g.AudioContext = audio.context;
-  g.webkitAudioContext = audio.context;
+  // A browser with no Web Audio at all, and one whose context is suspended until a gesture: the
+  // page has a branch for each.
+  if (!o.noAudio) {
+    g.AudioContext = audio.context;
+    g.webkitAudioContext = audio.context;
+  }
   g.requestAnimationFrame = (/** @type {Function} */ cb) => {
     frames.push(cb);
     return frames.length;
@@ -431,6 +445,18 @@ function install(opts) {
     // this answer is a body-less response of the wrong bytes, which is both of the ways a phone
     // meets it (no content-length to measure the download by, and bytes the parser refuses).
     const caps = clean === "caps.bin";
+    // A deploy whose scene or manifest is missing: the loader's own failure path.
+    if (o.failFetch && clean === o.failFetch) {
+      return {
+        ok: false,
+        status: 404,
+        headers: { get: () => null },
+        body: null,
+        arrayBuffer: async () => new ArrayBuffer(0),
+        json: async () => ({}),
+        text: async () => "",
+      };
+    }
     // The score is fetched when the sound starts, and the page has a fallback for the case where it
     // cannot be: a 404 is how a phone meets a score file that did not ship.
     if (o.noScore && clean.startsWith("score.")) {

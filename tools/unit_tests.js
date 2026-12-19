@@ -1287,6 +1287,71 @@ t(
 );
 
 t(
+  "the hall check finds each way a camera can be wrong inside the hall",
+  async () => {
+    await page.loadPageScript();
+    const folk = /** @type {any} */ (globalThis).__FOLK;
+    const w = /** @type {any} */ (globalThis);
+    // One sample per fault the check knows about: through the roof slab, through a side wall, through
+    // the back wall, into a front pillar, into the lintel, and into a hanging lamp.
+    const faults = [
+      [210, 12.5, -75, "the roof slab"],
+      [210, 5, -93.5, "a side wall"],
+      [224, 5, -75, "the back wall"],
+      [200, 5, -93, "a front pillar"],
+      [200, 10, -70, "the lintel"],
+      [209, 8.7, -88, "a hanging lamp"],
+    ];
+    try {
+      for (const [x, y, z, what] of faults) {
+        w.__CAMOVR = [x, y, z, 210, 5, -60];
+        const hall = folk.hallTest(2000);
+        assert.ok(hall.inHall > 0, String(what));
+        assert.ok(hall.bad > 0, "the hall check reports " + what);
+        assert.ok(hall.ex.length > 0);
+      }
+    } finally {
+      delete w.__CAMOVR;
+    }
+  },
+);
+
+t(
+  "the route checks find a path that is beside a roof without being under it",
+  async () => {
+    await page.loadPageScript();
+    const folk = /** @type {any} */ (globalThis).__FOLK;
+    const w = /** @type {any} */ (globalThis);
+    w.__CAMOVR = [206, 5, 40, 220, 5, 60];
+    try {
+      const cam = folk.camTest(2000);
+      assert.strictEqual(cam.inside, 0);
+      assert.ok(cam.nearWall > 0, "the route check finds the squeeze");
+      assert.match(cam.bad[0][4], /wall/);
+    } finally {
+      delete w.__CAMOVR;
+    }
+  },
+);
+
+t("the camera path wraps backwards to the end of the loop", async () => {
+  await page.loadPageScript();
+  const folk = /** @type {any} */ (globalThis).__FOLK;
+  const at = folk.camAt(-1);
+  const wrapped = folk.camAt(folk.LOOP_MS - 1);
+  assert.deepStrictEqual(at.pos, wrapped.pos);
+});
+
+t("the sound wakes a context that has fallen asleep", async () => {
+  await page.loadPageScript();
+  const score = /** @type {any} */ (globalThis).__SCORE;
+  score.start();
+  score.wake();
+  assert.strictEqual(score.debug().state, "running");
+  assert.strictEqual(score.running, true);
+});
+
+t(
   "the route checks find a camera path that passes close to a roof",
   async () => {
     await page.loadPageScript();
@@ -1387,6 +1452,112 @@ t("a track that refuses to stop is still let go", () => {
   const out = JSON.parse(probe.stdout);
   assert.deepStrictEqual(out.errors, []);
   assert.strictEqual(out.sound, "\u{1F507}");
+});
+
+t("a browser with no Web Audio says so instead of starting", () => {
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript({ noAudio: true }).then((r) => {
+        const started = globalThis.__SCORE.start();
+        console.log(JSON.stringify({
+          errors: r.errors.map((e) => e.message),
+          started,
+          state: globalThis.__SCORE.debug().state,
+          status: globalThis.__SCORE.debug().track,
+          sound: r.dom.element("sound").textContent,
+        }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.strictEqual(out.started, undefined);
+  assert.strictEqual(out.state, "none");
+  assert.strictEqual(out.sound, "");
+});
+
+t(
+  "a suspended context is resumed when the sound starts, and the track is the m4a",
+  () => {
+    // Safari and a phone that has not had a gesture yet: the context is suspended, and the browser
+    // cannot play Ogg, so the score comes from the other file.
+    const probe = spawnSync(
+      process.execPath,
+      [
+        "-e",
+        `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript({ audioState: "suspended", canPlay: "" }).then(async (r) => {
+        globalThis.__SCORE.start();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        console.log(JSON.stringify({
+          errors: r.errors.map((e) => e.message),
+          state: globalThis.__SCORE.debug().state,
+          status: globalThis.__SCORE.debug().track,
+          score: r.dom.fetched.filter((f) => f.startsWith("score")),
+        }));
+        process.exit(0);
+      });`,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.strictEqual(probe.status, 0, probe.stderr);
+    const out = JSON.parse(probe.stdout);
+    assert.deepStrictEqual(out.errors, []);
+    // The gesture resumed it, which is what the suspended branch is for.
+    assert.strictEqual(out.state, "running");
+    assert.ok(out.status === "playing" || out.status === "loaded");
+    assert.deepStrictEqual(out.score, ["score.m4a"]);
+  },
+);
+
+t("a scene the server does not have is a failure the loader reports", () => {
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript({ failFetch: "scene.bin" }).then((r) => {
+        console.log(JSON.stringify({
+          errors: r.errors.map((e) => e.message),
+          ready: globalThis.__READY === true,
+        }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.strictEqual(out.ready, false);
+  assert.ok(out.errors.length > 0, "the loader says what it could not fetch");
+});
+
+t("a pinned camera and a pinned moment come from the query string", () => {
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript({ search: "?cam=210,5,40,220,5,60&u=0.5", dpr: 0 }).then((r) => {
+        console.log(JSON.stringify({
+          errors: r.errors.map((e) => e.message),
+          cam: globalThis.__CAMOVR,
+          ready: globalThis.__READY === true,
+          u: globalThis.__U,
+        }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.deepStrictEqual(out.cam, [210, 5, 40, 220, 5, 60]);
+  assert.strictEqual(out.ready, true);
+  assert.strictEqual(out.u, 0.5);
 });
 
 t("the score falls back to the synth chimes when its track is missing", () => {
