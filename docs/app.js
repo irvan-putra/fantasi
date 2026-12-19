@@ -2184,6 +2184,9 @@ function scaleTexture() {
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  // The cache above is only a cache if it is filled: without this the texture was drawn again for
+  // every dragon that asked for it.
+  _scaleTex = tex;
   return tex;
 }
 function makeDragon(colorHex, ph0) {
@@ -3515,6 +3518,8 @@ const Score = (() => {
     wake() {
       if (ctx && ctx.state !== "running") ctx.resume();
     },
+    // QA only: the fallback chime, so a test can call it when the score is stopped.
+    chime,
     debug() {
       return {
         state: ctx ? ctx.state : "none",
@@ -4239,6 +4244,18 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
     return best;
   };
   // nearest wall segment: distance and direction
+  // The distance from a point to one wall segment, and the segment's direction: a segment with no
+  // length has no direction, and its distance is the distance to its single point.
+  const segNear = (x, z, S) => {
+    const dx = S[2] - S[0],
+      dz = S[3] - S[1],
+      l2 = dx * dx + dz * dz;
+    let u = l2 > 0 ? ((x - S[0]) * dx + (z - S[1]) * dz) / l2 : 0;
+    u = Math.max(0, Math.min(1, u));
+    const d = Math.hypot(x - S[0] - dx * u, z - S[1] - dz * u);
+    const l = Math.sqrt(l2) || 1;
+    return [d, dx / l, dz / l];
+  };
   const wallNear = (x, z) => {
     let bd = 1e9,
       bx = 1,
@@ -4250,18 +4267,11 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
         const a = segCell.get((gx + i + 300) * 1000 + (gz + j + 300));
         if (!a) continue;
         for (const s of a) {
-          const S = segs[s],
-            dx = S[2] - S[0],
-            dz = S[3] - S[1],
-            l2 = dx * dx + dz * dz;
-          let u = l2 > 0 ? ((x - S[0]) * dx + (z - S[1]) * dz) / l2 : 0;
-          u = Math.max(0, Math.min(1, u));
-          const d = Math.hypot(x - S[0] - dx * u, z - S[1] - dz * u);
+          const [d, ux, uz] = segNear(x, z, segs[s]);
           if (d < bd) {
             bd = d;
-            const l = Math.sqrt(l2) || 1;
-            bx = dx / l;
-            bz = dz / l;
+            bx = ux;
+            bz = uz;
           }
         }
       }
@@ -5807,6 +5817,8 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
     clipTest,
     camTest,
     focusOk: _focusOk,
+    segNear,
+    scaleTexture,
     counts: FOLK_COUNT,
     pools: {
       ground: ground.length,

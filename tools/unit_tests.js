@@ -1334,6 +1334,40 @@ t(
   },
 );
 
+t("a wall segment with no length still answers with a distance", async () => {
+  await page.loadPageScript();
+  const folk = /** @type {any} */ (globalThis).__FOLK;
+  // A baked segment can collapse to a point; the distance is then to that point and the direction
+  // falls back to +x rather than dividing by zero.
+  const flat = folk.segNear(3, 4, [1, 1, 1, 1]);
+  assert.strictEqual(flat[0], Math.hypot(2, 3));
+  // With no direction to normalise, the fallback divides by one and the direction stays zero
+  // rather than becoming a NaN.
+  assert.deepStrictEqual([flat[1], flat[2]], [0, 0]);
+  // And an ordinary segment still gives its own direction.
+  const real = folk.segNear(0, 1, [0, 0, 10, 0]);
+  assert.strictEqual(real[0], 1);
+  assert.deepStrictEqual([real[1], real[2]], [1, 0]);
+});
+
+t("the scale texture is built once and handed back after that", async () => {
+  await page.loadPageScript();
+  const folk = /** @type {any} */ (globalThis).__FOLK;
+  const first = folk.scaleTexture();
+  const again = folk.scaleTexture();
+  assert.ok(first);
+  assert.strictEqual(again, first);
+});
+
+t("the fallback chime says nothing when the score is stopped", async () => {
+  await page.loadPageScript();
+  const score = /** @type {any} */ (globalThis).__SCORE;
+  // Called with the score stopped, it has to return before touching the audio graph.
+  const before = /** @type {any} */ (globalThis).__SCORE.debug();
+  score.chime();
+  assert.deepStrictEqual(score.debug(), before);
+});
+
 t("the camera path wraps backwards to the end of the loop", async () => {
   await page.loadPageScript();
   const folk = /** @type {any} */ (globalThis).__FOLK;
