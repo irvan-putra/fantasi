@@ -1106,6 +1106,39 @@ t(
   },
 );
 
+t("a far section in the scene puts houses on the ground", () => {
+  // The baked scene's far section is empty, so the block that draws distant houses off it never
+  // runs and its loop is dead weight in a coverage report. A scene with two houses in it is the
+  // shape the bake is supposed to produce, and the block has to build an instance for each.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `Promise.all([
+        require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript({ far: 2 }),
+        import(${JSON.stringify(path.join(__dirname, "fakes", "three.js"))}),
+      ]).then(([r, three]) => {
+        console.log(JSON.stringify({
+          errors: r.errors.map((e) => e.message),
+          far: three.geometries
+            .filter((g) => g.instanceCount > 0)
+            .map((g) => ({
+              n: g.instanceCount,
+              off: g.attributes.ioff && g.attributes.ioff.count,
+              scl: g.attributes.iscl && g.attributes.iscl.count,
+              col: g.attributes.icol && g.attributes.icol.count,
+            })),
+        }));
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.deepStrictEqual(out.far, [{ n: 2, off: 2, scl: 2, col: 2 }]);
+});
+
 t("a merged geometry carries the vertices it merged", async () => {
   const run = await page.loadPageScript();
   assert.deepStrictEqual(run.errors, []);

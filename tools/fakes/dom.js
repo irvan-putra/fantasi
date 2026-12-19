@@ -307,7 +307,7 @@ function makeAudio() {
 
 /**
  * Install the fake browser on the global object, with the realm's own files behind fetch.
- * @param {{root?: string, now?: () => number, capsShort?: boolean}} [opts]
+ * @param {{root?: string, now?: () => number, capsShort?: boolean, far?: number}} [opts]
  * @returns {{
  *   elements: Map<string, FakeElement>,
  *   listeners: Record<string, Function[]>,
@@ -415,11 +415,45 @@ function install(opts) {
     const clean = String(url).split("?")[0].replace(/^\.\//, "");
     fetched.push(clean);
     const file = path.join(root, clean);
+    // The far section of the baked scene is empty: the full-city bake empties it, and the block
+    // that draws distant houses off it is written to run when it is not. A count here puts that
+    // many houses into a copy of the scene, so the block runs against the shape the bake is
+    // supposed to produce rather than against nothing.
+    const far = o.far || 0;
     // The caps file is the realm's own binary blob, and the page is written to survive a bad one:
     // this answer is a body-less response of the wrong bytes, which is both of the ways a phone
     // meets it (no content-length to measure the download by, and bytes the parser refuses).
     const caps = clean === "caps.bin";
-    const body = fs.readFileSync(file);
+    /** @type {Buffer} */
+    let body = fs.readFileSync(file);
+    if (far && clean === "scene.bin") {
+      // Eight floats a house: x, z, three scales, then a colour. The far section sits at the end
+      // of the buffer, which is where the manifest already says it starts.
+      const houses = new Float32Array(far * 8);
+      for (let i = 0; i < far; i++) {
+        houses[i * 8] = 40 + i * 30;
+        houses[i * 8 + 1] = -20 - i * 25;
+        houses[i * 8 + 2] = 6;
+        houses[i * 8 + 3] = 8;
+        houses[i * 8 + 4] = 6;
+        houses[i * 8 + 5] = 120;
+        houses[i * 8 + 6] = 130;
+        houses[i * 8 + 7] = 140;
+      }
+      body = Buffer.concat([body, Buffer.from(houses.buffer)]);
+    }
+    if (far && clean === "manifest.json") {
+      const m = JSON.parse(body.toString("utf8"));
+      // The far section starts where the baked scene ends, which is the offset the manifest
+      // already gives it; the houses above are appended exactly there.
+      m.sections.far = {
+        offset: m.sections.far.offset,
+        length: far * 8 * 4,
+        dtype: "f32",
+        count: far * 8,
+      };
+      body = Buffer.from(JSON.stringify(m));
+    }
     const audio_ = clean.endsWith(".ogg") || clean.endsWith(".m4a");
     return {
       ok: true,
