@@ -2206,14 +2206,13 @@ function makeDragon(colorHex, ph0) {
       [0.93, 2.03],
       [1, 1.62],
     ]; // v22h: body 1.35x thicker (Irvan: bolder dragons)
-    for (let i = 1; i < prof.length; i++) {
-      if (t <= prof[i][0]) {
-        const [t0, r0] = prof[i - 1],
-          [t1, r1] = prof[i];
-        return r0 + ((r1 - r0) * (t - t0)) / (t1 - t0);
-      }
-    }
-    return 0.7;
+    // Every caller stays inside [0, 1] and the profile ends at 1, so t always lands in a segment:
+    // the segment search is the whole function and there is no fallback after it.
+    let i = 1;
+    while (i < prof.length - 1 && t > prof[i][0]) i++;
+    const [t0, r0] = prof[i - 1],
+      [t1, r1] = prof[i];
+    return r0 + ((r1 - r0) * (t - t0)) / (t1 - t0);
   };
   // base spine: gentle S, tail at -z, neck at +z
   const basePts = [];
