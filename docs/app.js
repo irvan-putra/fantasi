@@ -5799,6 +5799,7 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
     wallNear,
     clipTest,
     camTest,
+    focusOk: _focusOk,
     counts: FOLK_COUNT,
     pools: {
       ground: ground.length,

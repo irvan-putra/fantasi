@@ -1106,6 +1106,60 @@ t(
   },
 );
 
+t(
+  "the folk checks the realm exposes answer for the scene it built",
+  async () => {
+    // The realm hands its own QA checks to the console through window.__FOLK: they are how the
+    // placement gets checked against the roof and wall data in a browser, and nothing else runs them.
+    await page.loadPageScript();
+    const folk = /** @type {any} */ (globalThis).__FOLK;
+    assert.ok(folk, "the realm exposes its folk checks");
+    const items = folk.items;
+    const placed = items.length;
+    assert.ok(placed > 0, "the realm placed folk");
+
+    const clip = folk.clipTest();
+    assert.strictEqual(clip.checked, placed);
+
+    // One figure in each of the two states the check can find: a balcony figure sitting inside a
+    // roof, and a giant standing where a wall is. Both go back on the end of the list afterwards.
+    items.push({ w: "b", x: 0, y: -1000, z: 0, lx: 1, race: "human", mode: 9 });
+    items.push({ w: "g", x: 0, y: 0, z: 0, race: "giant", mode: 9 });
+    const caught = folk.clipTest();
+    items.splice(placed, 2);
+    assert.strictEqual(caught.checked, placed + 2);
+    assert.ok(caught.bad >= 2, "the check finds both figures it was given");
+    assert.ok(caught.badGiant >= 1);
+    assert.ok(caught.balcony >= 1);
+
+    const ground = folk.groundTest();
+    assert.ok(ground.roofSitters + ground.balcSitters > 0);
+
+    const lanes = folk.lanes(160, 190, 40);
+    assert.ok(Array.isArray(lanes));
+
+    for (const step of [2000]) {
+      const walls = folk.wallTest(step);
+      assert.ok(walls.samples > 0);
+      const hall = folk.hallTest(step);
+      assert.ok(hall.samples > 0);
+      const cam = folk.camTest(step);
+      assert.ok(cam.samples > 0);
+    }
+  },
+);
+
+t("a figure the close-up beats look at is kept off the path line", async () => {
+  await page.loadPageScript();
+  const folk = /** @type {any} */ (globalThis).__FOLK;
+  // The two beats the placement guards: near the mark and clear of the line is kept, near the mark
+  // and on the line is not, and a figure nowhere near either beat is not kept by this rule at all.
+  assert.strictEqual(folk.focusOk([-58.3, 20, 46.9]), true);
+  assert.strictEqual(folk.focusOk([47.1, 20, 201.7]), true);
+  assert.strictEqual(folk.focusOk([-61.3, 20, 56.4]), false);
+  assert.strictEqual(folk.focusOk([0, 20, 0]), false);
+});
+
 t("a far section in the scene puts houses on the ground", () => {
   // The baked scene's far section is empty, so the block that draws distant houses off it never
   // runs and its loop is dead weight in a coverage report. A scene with two houses in it is the
