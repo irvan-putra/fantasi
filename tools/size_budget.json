@@ -1,0 +1,58 @@
+{
+  "headroom_pct": 15,
+  "warn_pct": 90,
+  "pages": {
+    "index.html": {
+      "total": {
+        "raw": 1002573,
+        "gzip": 257725
+      },
+      "files": {
+        "index.html": {
+          "raw": 8248,
+          "gzip": 2370
+        },
+        "./app.js": {
+          "raw": 192873,
+          "gzip": 54708
+        },
+        "./lib/three.module.min.js": {
+          "raw": 670681,
+          "gzip": 167030
+        }
+      }
+    },
+    "lab/style.html": {
+      "total": {
+        "raw": 21741,
+        "gzip": 6531
+      },
+      "files": {
+        "lab/style.html": {
+          "raw": 18905,
+          "gzip": 5679
+        }
+      }
+    },
+    "v2/index.html": {
+      "total": {
+        "raw": 944468,
+        "gzip": 242913
+      },
+      "files": {
+        "v2/index.html": {
+          "raw": 6433,
+          "gzip": 1962
+        },
+        "v2/app.js": {
+          "raw": 144162,
+          "gzip": 42236
+        },
+        "v2/lib/three.module.min.js": {
+          "raw": 670681,
+          "gzip": 167030
+        }
+      }
+    }
+  }
+}

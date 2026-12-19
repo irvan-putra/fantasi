@@ -1,0 +1,19 @@
+#!/bin/sh
+# Runs before every commit. Format and lint the files being committed, so a broken format or a
+# lint finding never reaches CI. Installed by `npm install` (git core.hooksPath -> tools/hooks).
+set -e
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+[ -n "$staged" ] || exit 0
+text=$(printf '%s\n' "$staged" | grep -E '\.(js|mjs|json|md|html|css|ya?ml)$' || true)
+[ -n "$text" ] || exit 0
+
+echo "pre-commit: format"
+printf '%s\n' "$text" | xargs npx prettier --check
+js=$(printf '%s\n' "$text" | grep -E '\.(js|mjs)$' || true)
+if [ -n "$js" ]; then
+  echo "pre-commit: lint"
+  printf '%s\n' "$js" | xargs npx eslint
+fi

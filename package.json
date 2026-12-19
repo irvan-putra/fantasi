@@ -1,0 +1,34 @@
+{
+  "name": "fantasi",
+  "private": true,
+  "description": "Check tools for the realm's page script and the checks themselves. The site ships as static files with no dependencies.",
+  "scripts": {
+    "bootstrap": "node tools/bootstrap.js",
+    "lint": "eslint .",
+    "format": "prettier --check .",
+    "format:write": "prettier --write .",
+    "types": "node tools/typecheck_pages.js",
+    "coverage": "c8 node --test tools/unit_tests.js",
+    "duplication": "jscpd docs tools",
+    "mutation": "node tools/mutation_check.js",
+    "size": "node tools/size_budget.js",
+    "titles": "python3 tools/check_titles.py",
+    "links": "node tools/check_links.js",
+    "a11y": "node tools/a11y_check.js",
+    "js": "node tools/run_group.js js",
+    "web": "node tools/run_group.js web",
+    "check": "sh tools/check.sh",
+    "prepare": "sh tools/install-hooks.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^22.20.7",
+    "axe-core": "^4.14.1",
+    "c8": "^10.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "jscpd": "^5.4.4",
+    "prettier": "3.10.2",
+    "typescript": "^7.0.2"
+  }
+}

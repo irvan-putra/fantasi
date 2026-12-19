@@ -1,0 +1,29 @@
+# Data, not source: the baked realm and the tile cache. Formatting them would rewrite megabytes
+# that no check reads, and every rebuild would rewrite them again.
+docs/tiles/
+site/tiles/
+site/data/
+
+# The generation briefs are prompts: their text is what a model is asked, so their line breaks are
+# content, not style. The ledger and the last transcript are logs.
+gen/briefs/
+gen/gen_last.md
+gen/ledger.jsonl
+docs/manifest.json
+docs/v2/manifest.json
+site/v2/manifest.json
+*.bin
+
+# Vendored: three.js as it ships.
+docs/lib/
+docs/v2/lib/
+site/v2/lib/
+
+# Console snippets pasted into the lab pages by hand: not modules, not scripts, and some do not
+# parse, which prettier reports as an error rather than a style.
+docs/lab/tests/
+
+node_modules/
+coverage/
+.tools/
+package-lock.json

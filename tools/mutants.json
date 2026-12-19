@@ -1,0 +1,54 @@
+{
+  "note": "The faults the mutation check plants, one at a time. Each names the file, the exact text to replace, what to replace it with, the test that should notice (a --test-name-pattern over tools/unit_tests.js), and why the fault is worth planting: a fault nobody would notice is a line whose tests are decoration.",
+  "mutants": [
+    {
+      "file": "tools/size_budget.js",
+      "find": "return { raw: body.length, gzip: zlib.gzipSync(body, { level: 9 }).length };",
+      "replace": "return { raw: body.length, gzip: 0 };",
+      "test": "size_budget.sizeOf counts raw bytes and the real gzip length",
+      "why": "a gzip size of zero would pass every page against every budget"
+    },
+    {
+      "file": "tools/size_budget.js",
+      "find": "if (used > allowed)",
+      "replace": "if (used > allowed * 2)",
+      "test": "size_budget.check fails a page over its total",
+      "why": "doubling the budget before complaining is how a page quietly grows"
+    },
+    {
+      "file": "tools/check_links.js",
+      "find": "if (!checked)",
+      "replace": "if (false)",
+      "test": "check_links.checkFiles refuses to pass a run that checked nothing",
+      "why": "a link check that looks at nothing and exits zero is the pass this check exists to refuse"
+    },
+    {
+      "file": "tools/check_links.js",
+      "find": "if (!fs.existsSync(path.join(root, target)))",
+      "replace": "if (false)",
+      "test": "check_links.checkFiles reports a missing file, a missing target and a missing id",
+      "why": "a link to a file that is not there is the whole point of the check"
+    },
+    {
+      "file": "tools/typecheck_pages.js",
+      "find": "if (result.status !== 0) failed++;",
+      "replace": "if (false) failed++;",
+      "test": "typecheck_pages.main fails and names the program with the error",
+      "why": "a type check that sees tsc fail and passes anyway is worse than none"
+    },
+    {
+      "file": "tools/mutation_check.js",
+      "find": "killed: r !== 0,",
+      "replace": "killed: true,",
+      "test": "mutation_check.plant reports a killed fault, a survivor and a stale entry",
+      "why": "a mutant reported killed when its test passed is the failure this check exists to catch"
+    },
+    {
+      "file": "tools/a11y_check.js",
+      "find": "if (errors.length)",
+      "replace": "if (false)",
+      "test": "a11y_check.main turns violations into findings and names a page it could not read",
+      "why": "a page axe could not read is not a page without violations"
+    }
+  ]
+}

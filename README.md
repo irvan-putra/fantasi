@@ -28,3 +28,39 @@ All substantive code (the data pipeline, the tiler, the viewers, the realm's cre
 
 - Building footprints: [Microsoft IdMyPh Building Footprints](https://github.com/microsoft/IdMyPhBuildingFootprints) (ODbL). Building heights are **estimates**, derived deterministically from footprint geometry.
 - Roads, waterways, green areas: [OpenStreetMap](https://www.openstreetmap.org) contributors (ODbL), via Geofabrik.
+
+## Checks
+
+One command runs every check: `npm run check`. It needs Node 22 and Chrome (the accessibility
+check drives the Chrome already installed here); nothing else. `npm install` also installs the git
+pre-commit hook, which formats and lints the files being committed.
+
+The list lives in `tools/check_groups.json`, and the CI workflow reads the same file, so the local
+command and the two CI jobs cannot drift apart.
+
+- **js** — `eslint` over the realm's scripts and the checks; `prettier --check`; `jscpd`
+  (duplication, 70 tokens, zero clones allowed); mutation testing over the checkers
+  (`tools/mutants.json` plants a fault in a checker and requires that checker's own test to catch
+  it); one TypeScript program per page plus a strict program for the tools
+  (`tools/typecheck_pages.js`); and the unit tests under `c8`.
+- **web** — the size budget per shipped page (`tools/size_budget.json`, 15% headroom, warn at 90%);
+  a `<title>` on every page; local links and fragments (`tools/check_links.js`); and axe-core over
+  every page in headless Chrome (`tools/a11y_check.js`).
+
+### What the coverage gate covers, and what it does not
+
+`docs/app.js` (the page script that builds the realm) and `tools/` are under the gate. The tests
+load the real `docs/app.js` into a stand-in browser with a stand-in three.js
+(`tools/fakes/`), which is what makes a gate possible at all for a script whose whole job is to
+build a scene: the load itself runs most of it, and the tests then drive the tour, a tap, a key, the
+sound button, a resize, the pause hook, the realm's QA helpers and the shader hook.
+
+The numbers today are 95% lines, 91% branches, 93% functions, and `.c8rc.json` gates exactly that:
+the gate is the floor, and it may only go up. The page script's remaining few percent is generated
+geometry and debug paths that no visit reaches.
+
+Three things are deliberately outside the gate, and they are older copies rather than the shipped
+page: `docs/v2/` (an earlier build of the same script, not linked from anywhere), `site/` (the
+source the site had before it moved into `docs/`), and `docs/lab/tests/` (console snippets pasted
+into the lab page by hand, some of which do not parse as scripts). They are still linted, formatted
+and type-checked.

@@ -1,0 +1,11 @@
+{
+  "all": true,
+  "include": ["docs/app.js", "tools/**/*.js"],
+  "exclude": ["tools/unit_tests.js", "tools/fakes/**", "tools/loader.mjs"],
+  "check-coverage": true,
+  "lines": 95,
+  "functions": 95,
+  "branches": 89,
+  "statements": 95,
+  "reporter": ["text"]
+}

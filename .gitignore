@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 data/*.geojsonl
 data/roads*.json
+
+# The check tools and what they write: installed by npm ci, never committed.
+node_modules/
+coverage/
+.tools/

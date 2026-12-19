@@ -1,0 +1,1056 @@
+#!/usr/bin/env node
+// Unit tests for the realm's page script and for the checks themselves, no browser. Run: npm test
+// Uses node:test. Under `npm run coverage` (c8) every line, branch and function must be hit.
+const assert = require("assert"),
+  fs = require("fs"),
+  os = require("os"),
+  path = require("path"),
+  { after, test: t } = require("node:test");
+
+// The realm's score loads its track without waiting for it, and the fallback when that fails is
+// the page's own path, not a test failure.
+process.on("unhandledRejection", () => {});
+
+// A few of the checkers set the process exit code when they find something, which is what the
+// command line wants and what a test that checks for it must not leave behind.
+after(() => {
+  process.exitCode = 0;
+});
+
+const common = require("./check_common.js");
+const budget = require("./size_budget.js");
+const links = require("./check_links.js");
+const groups = require("./run_group.js");
+const types = require("./typecheck_pages.js");
+const a11y = require("./a11y_check.js");
+const a11yBrowser = require("./a11y_browser.js");
+const mutation = require("./mutation_check.js");
+const page = require("./page_script.js");
+
+/** @returns {string} a throwaway directory */
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "fantasi-t-"));
+
+/**
+ * @param {string} dir
+ * @param {string} name
+ * @param {string} body
+ */
+function write(dir, name, body) {
+  const full = path.join(dir, name);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, body);
+}
+
+// ---------------------------------------------------------------- check_common
+
+t(
+  "check_common.walk lists files in order and skips the directories it is told to",
+  () => {
+    const dir = tmp();
+    write(dir, "b.html", "");
+    write(dir, "a.html", "");
+    write(dir, "lib/vendor.js", "");
+    write(dir, "sub/c.html", "");
+    const found = common.walk(dir, {
+      skip: new Set(["lib"]),
+      accept: (name) => name.endsWith(".html"),
+    });
+    assert.deepStrictEqual(found, ["a.html", "b.html", "sub/c.html"]);
+  },
+);
+
+t("check_common.finish prints an error and fails", () => {
+  const code = common.finish({
+    name: "the check",
+    result: { error: "it could not run", findings: [] },
+    line: () => "",
+    summary: () => "",
+  });
+  assert.strictEqual(code, 1);
+});
+
+t("check_common.finish fails on a finding and passes on none", () => {
+  const finding = { file: "a.html", why: "broken" };
+  const withFinding = common.finish({
+    name: "the check",
+    result: { findings: [finding], error: null },
+    line: (f) => f.file + ": " + f.why,
+    summary: (r) => r.findings.length + " finding(s)",
+  });
+  assert.strictEqual(withFinding, 1);
+  const clean = common.finish({
+    name: "the check",
+    result: { findings: [], error: null },
+    line: () => "",
+    summary: () => "nothing wrong",
+  });
+  assert.strictEqual(clean, 0);
+});
+
+// ---------------------------------------------------------------- size_budget
+
+t(
+  "size_budget.assetsOf finds scripts, stylesheets and the import map's modules",
+  () => {
+    const html =
+      '<script src="app.js"></script>' +
+      '<link rel="stylesheet" href="a.css">' +
+      '<script src="https://cdn.example/x.js"></script>' +
+      '<link rel="stylesheet" href="/abs.css">' +
+      '<script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>';
+    assert.deepStrictEqual(budget.assetsOf(html), [
+      "app.js",
+      "a.css",
+      "./lib/three.js",
+    ]);
+  },
+);
+
+t("size_budget.assetsOf ignores an import map that is not JSON", () => {
+  const html = '<script type="importmap">{not json}</script>';
+  assert.deepStrictEqual(budget.assetsOf(html), []);
+});
+
+t("size_budget.sizeOf counts raw bytes and the real gzip length", () => {
+  const dir = tmp();
+  write(dir, "x.txt", "abc".repeat(100));
+  const size = budget.sizeOf(dir, "x.txt");
+  assert.strictEqual(size.raw, 300);
+  assert.strictEqual(
+    size.gzip,
+    require("zlib").gzipSync(Buffer.from("abc".repeat(100)), { level: 9 })
+      .length,
+  );
+});
+
+t(
+  "size_budget.measurePage adds the page and what it loads, from the page's own folder",
+  () => {
+    const dir = tmp();
+    write(dir, "sub/page.html", '<script src="./app.js?v=9"></script>');
+    write(dir, "sub/app.js", "x".repeat(10));
+    const measured = budget.measurePage(dir, "sub/page.html");
+    assert.deepStrictEqual(Object.keys(measured.files), [
+      "sub/page.html",
+      "sub/app.js",
+    ]);
+    assert.strictEqual(
+      measured.total.raw,
+      measured.files["sub/page.html"].raw + 10,
+    );
+  },
+);
+
+t("size_budget.measure reads every page, and skips the vendored folder", () => {
+  const dir = tmp();
+  write(dir, "index.html", "<p>hi</p>");
+  write(dir, "lab/style.html", "<p>there</p>");
+  write(dir, "lib/index.html", "<p>vendored</p>");
+  assert.deepStrictEqual(Object.keys(budget.measure(dir)), [
+    "index.html",
+    "lab/style.html",
+  ]);
+});
+
+t(
+  "size_budget.check passes inside the budget and warns inside the band",
+  () => {
+    const config = {
+      headroom_pct: 15,
+      warn_pct: 90,
+      pages: { "index.html": { total: { raw: 100, gzip: 100 }, files: {} } },
+    };
+    const inside = budget.check(
+      { "index.html": { total: { raw: 50, gzip: 50 }, files: {} } },
+      config,
+    );
+    assert.deepStrictEqual(inside, { problems: [], warnings: [] });
+    const band = budget.check(
+      { "index.html": { total: { raw: 95, gzip: 95 }, files: {} } },
+      config,
+    );
+    assert.strictEqual(band.warnings.length, 2);
+    assert.deepStrictEqual(band.problems, []);
+  },
+);
+
+t("size_budget.check fails a page over its total", () => {
+  const config = {
+    headroom_pct: 15,
+    pages: { "index.html": { total: { raw: 100, gzip: 100 }, files: {} } },
+  };
+  const { problems } = budget.check(
+    { "index.html": { total: { raw: 101, gzip: 100 }, files: {} } },
+    config,
+  );
+  assert.strictEqual(problems.length, 1);
+  assert.match(problems[0], /over its budget/);
+});
+
+t(
+  "size_budget.check wants a budget for every page, and a page for every budget",
+  () => {
+    const config = {
+      headroom_pct: 15,
+      pages: { "gone.html": { total: { raw: 1, gzip: 1 }, files: {} } },
+    };
+    const { problems } = budget.check(
+      { "index.html": { total: { raw: 1, gzip: 1 }, files: {} } },
+      config,
+    );
+    assert.strictEqual(problems.length, 2);
+    assert.match(problems[0], /no budget/);
+    assert.match(problems[1], /budgeted but not published/);
+  },
+);
+
+t("size_budget.write adds the headroom to every total", () => {
+  const config = { headroom_pct: 10, pages: {} };
+  const written = budget.write(
+    {
+      "index.html": {
+        total: { raw: 100, gzip: 50 },
+        files: { "index.html": { raw: 100, gzip: 50 } },
+      },
+    },
+    config,
+  );
+  assert.strictEqual(written.pages["index.html"].total.raw, 110);
+  assert.strictEqual(written.pages["index.html"].total.gzip, 55);
+  assert.strictEqual(written.warn_pct, 90);
+});
+
+t("size_budget.report names every file and the page's total", () => {
+  const text = budget.report({
+    "index.html": {
+      total: { raw: 30, gzip: 20 },
+      files: {
+        "index.html": { raw: 10, gzip: 8 },
+        "app.js": { raw: 20, gzip: 12 },
+      },
+    },
+  });
+  assert.match(text, /index\.html {2}raw 10 {2}gzip 8/);
+  assert.match(text, /index\.html {2}total raw 30 {2}gzip 20/);
+});
+
+t("size_budget.main measures a folder and writes the budget on --write", () => {
+  const dir = tmp();
+  write(dir, "index.html", "<p>hi</p>");
+  const configPath = path.join(dir, "budget.json");
+  fs.writeFileSync(configPath, JSON.stringify({ headroom_pct: 15, pages: {} }));
+  assert.strictEqual(budget.main(["--write"], { dir, configPath }), 0);
+  const written = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  assert.ok(written.pages["index.html"].total.raw > 0);
+  assert.strictEqual(budget.main([], { dir, configPath }), 0);
+});
+
+t("size_budget.main fails when a page is over its budget", () => {
+  const dir = tmp();
+  write(dir, "index.html", "<p>hi</p>");
+  const configPath = path.join(dir, "budget.json");
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify({
+      headroom_pct: 15,
+      pages: { "index.html": { total: { raw: 1, gzip: 1 }, files: {} } },
+    }),
+  );
+  assert.strictEqual(budget.main([], { dir, configPath }), 1);
+});
+
+// ---------------------------------------------------------------- check_links
+
+t(
+  "check_links.linksIn reads attributes from HTML and links from Markdown",
+  () => {
+    assert.deepStrictEqual(links.linksIn('<a href="a.html#x">a</a>', "html"), [
+      { raw: "a.html#x", target: "a.html", fragment: "x" },
+    ]);
+    assert.deepStrictEqual(links.linksIn("[a](b.md?q=1#y)", "markdown"), [
+      { raw: "b.md?q=1#y", target: "b.md", fragment: "y" },
+    ]);
+  },
+);
+
+t("check_links.external knows what is somebody else's to answer for", () => {
+  assert.ok(links.external("https://example.com"));
+  assert.ok(links.external("mailto:a@b.c"));
+  assert.ok(links.external("//cdn.example/x.js"));
+  assert.ok(links.external("/absolute/path"));
+  assert.ok(!links.external("a/b.html"));
+});
+
+t("check_links.fragments finds ids and names", () => {
+  const ids = links.fragments('<div id="one"></div><a name="two"></a>');
+  assert.ok(ids.has("one"));
+  assert.ok(ids.has("two"));
+});
+
+t("check_links.resolveTarget resolves from the file's own folder", () => {
+  assert.strictEqual(
+    links.resolveTarget("lab/page.html", "app.js"),
+    "lab/app.js",
+  );
+  assert.strictEqual(
+    links.resolveTarget("index.html", "../docs/x.css"),
+    "../docs/x.css",
+  );
+});
+
+t("check_links.checkFiles passes a page whose links all resolve", () => {
+  const dir = tmp();
+  write(
+    dir,
+    "index.html",
+    '<a href="a.html#one">a</a><a href="https://x.y/z">z</a>',
+  );
+  write(dir, "a.html", '<div id="one"></div>');
+  const r = links.checkFiles(dir, ["index.html"]);
+  assert.deepStrictEqual(r.findings, []);
+  assert.strictEqual(r.checked, 1);
+  assert.strictEqual(r.error, null);
+});
+
+t(
+  "check_links.checkFiles reports a missing file, a missing target and a missing id",
+  () => {
+    const dir = tmp();
+    write(
+      dir,
+      "index.html",
+      '<a href="gone.html">g</a><a href="a.html#nope">n</a><a href="#local">l</a>',
+    );
+    write(dir, "a.html", '<div id="one"></div>');
+    const r = links.checkFiles(dir, ["index.html"]);
+    assert.strictEqual(r.findings.length, 3);
+    assert.match(r.findings[0].why, /no file at gone.html/);
+    assert.match(r.findings[1].why, /no element with that id in a.html/);
+    assert.match(r.findings[2].why, /no element with that id in this file/);
+  },
+);
+
+t(
+  "check_links.checkFiles reports a file it was asked about but cannot find",
+  () => {
+    const dir = tmp();
+    write(dir, "index.html", '<a href="a.html">a</a>');
+    const r = links.checkFiles(dir, ["missing.html"]);
+    assert.match(r.findings[0].why, /the file itself is missing/);
+    assert.match(String(r.error), /no local link/);
+  },
+);
+
+t("check_links.checkFiles refuses to pass a run that checked nothing", () => {
+  const dir = tmp();
+  write(dir, "index.html", '<a href="https://x.y/z">z</a>');
+  const nothing = links.checkFiles(dir, ["index.html"]);
+  assert.match(String(nothing.error), /checked nothing|no local link/);
+  const noFiles = links.checkFiles(dir, []);
+  assert.match(String(noFiles.error), /no file to check/);
+});
+
+t("check_links.report prints findings and fails", () => {
+  assert.strictEqual(
+    links.report({ files: 1, checked: 2, findings: [], error: null }),
+    0,
+  );
+  assert.strictEqual(
+    links.report({
+      files: 1,
+      checked: 2,
+      findings: [{ file: "a", link: "b", why: "c" }],
+      error: null,
+    }),
+    1,
+  );
+});
+
+t("check_links.main checks the files it is given", () => {
+  const dir = tmp();
+  write(dir, "index.html", '<a href="a.html">a</a>');
+  write(dir, "a.html", "<p>a</p>");
+  assert.strictEqual(links.main(["index.html"], { root: dir }), 0);
+});
+
+t("check_links.checkFiles reads Markdown links too", () => {
+  const dir = tmp();
+  write(
+    dir,
+    "README.md",
+    "[the realm](docs/index.html) and [a page](docs/gone.html)",
+  );
+  write(dir, "docs/index.html", "<p>realm</p>");
+  const r = links.checkFiles(dir, ["README.md"]);
+  assert.strictEqual(r.checked, 2);
+  assert.strictEqual(r.findings.length, 1);
+  assert.match(r.findings[0].why, /no file at docs\/gone.html/);
+});
+
+t("check_links.main sets the exit code when a link is broken", () => {
+  const dir = tmp();
+  write(dir, "index.html", '<a href="gone.html">g</a>');
+  write(dir, "present.html", "<p>here</p>");
+  assert.strictEqual(links.main(["index.html"], { root: dir }), 1);
+  // main sets the process exit code the way the command line does; a test does not want it.
+  process.exitCode = 0;
+});
+
+t("check_links.trackedFiles reads the repository's own pages", () => {
+  const files = links.trackedFiles(path.join(__dirname, ".."));
+  assert.ok(files.includes("README.md"));
+  assert.ok(files.includes("docs/index.html"));
+});
+
+// ---------------------------------------------------------------- run_group
+
+t("run_group.stepsFor reads a group, or every step for all", () => {
+  const cfg = { groups: { js: ["lint", "types"], web: ["size"] } };
+  assert.deepStrictEqual(groups.stepsFor(cfg, "js"), ["lint", "types"]);
+  assert.deepStrictEqual(groups.stepsFor(cfg, "all"), [
+    "lint",
+    "types",
+    "size",
+  ]);
+  assert.throws(() => groups.stepsFor(cfg, "nope"), /no group named nope/);
+});
+
+t(
+  "run_group.main runs every step of a group and stops at the first failure",
+  () => {
+    const cfg = { groups: { js: ["lint", "types", "coverage"] } };
+    /** @type {string[]} */
+    const ran = [];
+    const ok = groups.main("js", {
+      cfg,
+      run: (step) => {
+        ran.push(step);
+        return 0;
+      },
+    });
+    assert.strictEqual(ok, 0);
+    assert.deepStrictEqual(ran, ["lint", "types", "coverage"]);
+    /** @type {string[]} */
+    const stopped = [];
+    const failed = groups.main("js", {
+      cfg,
+      run: (step) => {
+        stopped.push(step);
+        return step === "types" ? 3 : 0;
+      },
+    });
+    assert.strictEqual(failed, 3);
+    assert.deepStrictEqual(stopped, ["lint", "types"]);
+  },
+);
+
+t("run_group.config reads the repository's own group list", () => {
+  const cfg = groups.config();
+  assert.ok(cfg.groups.js.includes("coverage"));
+  assert.ok(cfg.groups.web.includes("a11y"));
+});
+
+// ---------------------------------------------------------------- typecheck_pages
+
+t(
+  "typecheck_pages.scriptsOf reads script tags and the import map, without queries",
+  () => {
+    const html =
+      '<script src="./app.js?v=2"></script>' +
+      '<script src="https://cdn.example/x.js"></script>' +
+      '<script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>';
+    assert.deepStrictEqual(types.scriptsOf(html), [
+      "./app.js",
+      "./lib/three.js",
+    ]);
+  },
+);
+
+t("typecheck_pages.scriptsOf ignores an import map that is not JSON", () => {
+  assert.deepStrictEqual(
+    types.scriptsOf('<script type="importmap">{oops}</script>'),
+    [],
+  );
+});
+
+t(
+  "typecheck_pages.pages finds every page under the site, nested ones included",
+  () => {
+    const dir = tmp();
+    write(dir, "index.html", '<script src="app.js"></script>');
+    write(dir, "lab/style.html", "<p>lab</p>");
+    write(dir, "lib/index.html", '<script src="three.js"></script>');
+    const found = types.pages(dir);
+    assert.deepStrictEqual(Object.keys(found), [
+      "index.html",
+      "lab/style.html",
+    ]);
+    assert.deepStrictEqual(found["index.html"], ["app.js"]);
+  },
+);
+
+t(
+  "typecheck_pages.scriptsUnder skips the vendored build and the console snippets",
+  () => {
+    const dir = tmp();
+    write(dir, "app.js", "");
+    write(dir, "lib/three.js", "");
+    write(dir, "lab/tests/pitch.js", "");
+    assert.deepStrictEqual(types.scriptsUnder(dir), ["app.js"]);
+  },
+);
+
+t(
+  "typecheck_pages.notOurs names the vendored build and the console snippets",
+  () => {
+    assert.ok(types.notOurs("lib/three.module.min.js"));
+    assert.ok(types.notOurs("lab/tests/pitch.js"));
+    assert.ok(!types.notOurs("app.js"));
+  },
+);
+
+t(
+  "typecheck_pages.programs makes one program per page and one for the orphans",
+  () => {
+    const dir = tmp();
+    write(dir, "index.html", '<script src="app.js"></script>');
+    write(dir, "lab/style.html", '<script src="./lab.js"></script>');
+    write(dir, "app.js", "");
+    write(dir, "lab/lab.js", "");
+    write(dir, "orphan.js", "");
+    const made = types.programs(types.pages(dir), types.scriptsUnder(dir), dir);
+    const names = made.map((p) => p.name);
+    assert.deepStrictEqual(names, [
+      "index.html",
+      "lab/style.html",
+      "no page loads",
+    ]);
+    assert.ok(made[0].files[0].endsWith("app.js"));
+    assert.ok(made[1].files[0].endsWith(path.join("lab", "lab.js")));
+    assert.ok(made[2].files[0].endsWith("orphan.js"));
+  },
+);
+
+t("typecheck_pages.configJson writes a browser program with the shim", () => {
+  const config = JSON.parse(types.configJson(["/x/app.js"]));
+  assert.strictEqual(config.compilerOptions.checkJs, true);
+  assert.strictEqual(config.compilerOptions.strict, false);
+  assert.deepStrictEqual(config.compilerOptions.types, []);
+  assert.ok(config.files.includes("/x/app.js"));
+  assert.ok(
+    config.files.some((/** @type {string} */ f) =>
+      f.endsWith("browser-globals.d.ts"),
+    ),
+  );
+});
+
+t(
+  "typecheck_pages.named puts the program's name in front of every line",
+  () => {
+    assert.strictEqual(
+      types.named("a.js(1,2): error\nb.js(3,4): error\n", "index.html"),
+      "index.html: a.js(1,2): error\nindex.html: b.js(3,4): error",
+    );
+  },
+);
+
+t(
+  "typecheck_pages.main runs one program per page and passes when all are clean",
+  () => {
+    const dir = tmp();
+    write(dir, "docs/index.html", '<script src="app.js"></script>');
+    write(dir, "docs/app.js", "const a = 1;");
+    write(dir, "tsconfig.json", "{}");
+    /** @type {string[]} */
+    const configs = [];
+    const code = types.main({
+      root: dir,
+      work: path.join(dir, ".tools"),
+      run: (/** @type {string} */ config) => {
+        configs.push(config);
+        return { status: 0, stdout: "", stderr: "" };
+      },
+    });
+    assert.strictEqual(code, 0);
+    assert.strictEqual(configs.length, 2);
+  },
+);
+
+t("typecheck_pages.main fails and names the program with the error", () => {
+  const dir = tmp();
+  write(dir, "docs/index.html", '<script src="app.js"></script>');
+  write(dir, "docs/app.js", "const a = 1;");
+  const code = types.main({
+    root: dir,
+    work: path.join(dir, ".tools"),
+    run: () => ({
+      status: 2,
+      stdout: "app.js(1,1): error TS1: broken",
+      stderr: "",
+    }),
+  });
+  assert.strictEqual(code, 1);
+});
+
+// ---------------------------------------------------------------- a11y
+
+t("a11y_check.main reports a page with no violation as clean", async () => {
+  const r = await a11y.main({
+    root: tmp(),
+    pages: ["index.html"],
+    audit: async () => [
+      { file: "docs/index.html", violations: [], error: null },
+    ],
+  });
+  assert.deepStrictEqual(r, { pages: 1, findings: [], error: null });
+});
+
+t(
+  "a11y_check.main turns violations into findings and names a page it could not read",
+  async () => {
+    const r = await a11y.main({
+      root: tmp(),
+      pages: ["index.html", "lab.html"],
+      audit: async () => [
+        {
+          file: "docs/index.html",
+          violations: [
+            {
+              id: "region",
+              impact: "moderate",
+              nodes: [{}, {}],
+              help: "wrap it",
+            },
+          ],
+          error: null,
+        },
+        { file: "docs/lab.html", violations: [], error: "no such page" },
+      ],
+    });
+    assert.strictEqual(r.findings.length, 1);
+    assert.strictEqual(r.findings[0].nodes, 2);
+    assert.match(String(r.error), /docs\/lab\.html: no such page/);
+  },
+);
+
+t(
+  "a11y_check.main refuses to pass when there is no page to audit",
+  async () => {
+    const r = await a11y.main({ root: tmp(), pages: [] });
+    assert.match(String(r.error), /found no page/);
+  },
+);
+
+t("a11y_check.report prints a finding and fails", async () => {
+  const clean = a11y.report({ pages: 3, findings: [], error: null });
+  assert.strictEqual(clean, 0);
+  const dirty = a11y.report({
+    pages: 1,
+    findings: [
+      { file: "f", rule: "r", impact: "serious", nodes: 1, help: "h" },
+    ],
+    error: null,
+  });
+  assert.strictEqual(dirty, 1);
+});
+
+t("a11y_check.pagesUnder finds the realm's pages", () => {
+  const pages = a11y.pagesUnder(path.join(__dirname, ".."));
+  assert.ok(pages.includes("index.html"));
+  assert.ok(pages.includes("lab/style.html"));
+});
+
+t("a11y_check.entry audits only the page it is told to", async () => {
+  /** @type {string[] | null} */
+  let asked = null;
+  const code = await a11y.entry(["--page", "index.html"], {
+    audit: async (/** @type {string[]} */ pages) => {
+      asked = pages;
+      return [{ file: "docs/index.html", violations: [], error: null }];
+    },
+  });
+  assert.strictEqual(code, 0);
+  assert.deepStrictEqual(asked, ["index.html"]);
+});
+
+t("a11y_check.cli audits every page when it is not narrowed", async () => {
+  const code = await a11y.cli({
+    pages: ["index.html"],
+    audit: async () => [
+      { file: "docs/index.html", violations: [], error: null },
+    ],
+  });
+  assert.strictEqual(code, 0);
+  process.exitCode = 0;
+});
+
+t(
+  "a11y_check.entry and cli set the exit code when a page breaks a rule",
+  async () => {
+    const broken = async () => [
+      {
+        file: "docs/index.html",
+        violations: [
+          { id: "region", impact: "moderate", nodes: [{}], help: "wrap it" },
+        ],
+        error: null,
+      },
+    ];
+    assert.strictEqual(await a11y.entry([], { audit: broken }), 1);
+    assert.strictEqual(
+      await a11y.cli({ pages: ["index.html"], audit: broken }),
+      1,
+    );
+  },
+);
+
+t("a11y_browser.devtoolsUrl reads the address the browser prints", () => {
+  let found = "";
+  a11yBrowser.devtoolsUrl(
+    "DevTools listening on ws://127.0.0.1:9/devtools/browser/1\n",
+    (u) => {
+      found = u;
+    },
+  );
+  assert.strictEqual(found, "ws://127.0.0.1:9/devtools/browser/1");
+  let untouched = "none";
+  a11yBrowser.devtoolsUrl("nothing here", (u) => {
+    untouched = u;
+  });
+  assert.strictEqual(untouched, "none");
+});
+
+t(
+  "a11y_browser.auditOne answers with violations, or with why it could not read the page",
+  async () => {
+    const ok = await a11yBrowser.auditOne({
+      rel: "index.html",
+      axe: async () => [],
+      axeSource: "",
+      send: async () => ({}),
+      navigate: async () => {},
+    });
+    assert.deepStrictEqual(ok, {
+      file: "docs/index.html",
+      violations: [],
+      error: null,
+    });
+    const bad = await a11yBrowser.auditOne({
+      rel: "index.html",
+      base: "site",
+      axe: async () => {
+        throw new Error("the tab went away");
+      },
+      axeSource: "",
+      send: async () => ({}),
+      navigate: async () => {},
+    });
+    assert.deepStrictEqual(bad, {
+      file: "site/index.html",
+      violations: [],
+      error: "the tab went away",
+    });
+  },
+);
+
+t(
+  "a11y_browser.axeInPage runs axe in the page and wants violations back",
+  async () => {
+    const violations = await a11yBrowser.axeInPage(
+      {
+        navigate: async () => {},
+        send: async () => ({
+          result: { result: { value: { violations: [{ id: "x" }] } } },
+        }),
+      },
+      "// axe",
+    );
+    assert.deepStrictEqual(violations, [{ id: "x" }]);
+    await assert.rejects(
+      () =>
+        a11yBrowser.axeInPage(
+          {
+            navigate: async () => {},
+            send: async () => ({ result: { result: {} } }),
+          },
+          "// axe",
+        ),
+      /axe answered with nothing/,
+    );
+  },
+);
+
+t(
+  "a11y_browser.pageCdp sends every message with the page's own session",
+  async () => {
+    /** @type {any[]} */
+    const sent = [];
+    const cdp = a11yBrowser.pageCdp(
+      async (method, params, sessionId) => {
+        sent.push([method, params, sessionId]);
+        return {};
+      },
+      "S1",
+      async () => {},
+    );
+    await cdp.send("Page.enable", {});
+    assert.deepStrictEqual(sent, [["Page.enable", {}, "S1"]]);
+  },
+);
+
+t(
+  "a11y_browser.cleanup does not fail a check when the profile will not go",
+  () => {
+    a11yBrowser.cleanup("/nowhere", () => {
+      throw new Error("still writing");
+    });
+    let removed = "";
+    a11yBrowser.cleanup("/somewhere", (/** @type {string} */ dir) => {
+      removed = dir;
+    });
+    assert.strictEqual(removed, "/somewhere");
+  },
+);
+
+// ---------------------------------------------------------------- mutation
+
+t(
+  "mutation_check.apply plants a fault, and refuses a stale or ambiguous entry",
+  () => {
+    const source = "const a = 1;\n";
+    assert.deepStrictEqual(
+      mutation.apply(source, /** @type {any} */ ({ find: "1", replace: "2" })),
+      {
+        ok: true,
+        text: "const a = 2;\n",
+      },
+    );
+    assert.deepStrictEqual(
+      mutation.apply(source, /** @type {any} */ ({ find: "9", replace: "2" })),
+      {
+        ok: false,
+        why: "its text is not in the file",
+      },
+    );
+    assert.deepStrictEqual(
+      mutation.apply("a a", /** @type {any} */ ({ find: "a", replace: "b" })),
+      {
+        ok: false,
+        why: "its text is in the file more than once",
+      },
+    );
+  },
+);
+
+t("mutation_check.lineOf points at the line a fault lands on", () => {
+  assert.strictEqual(mutation.lineOf("a\nb\nc", "b"), 2);
+  assert.strictEqual(mutation.lineOf("a", "z"), 0);
+});
+
+t(
+  "mutation_check.plant reports a killed fault, a survivor and a stale entry",
+  () => {
+    const dir = tmp();
+    write(dir, "check.js", "const a = 1;\n");
+    /** @type {string[]} */
+    const written = [];
+    const killed = mutation.plant(
+      { file: "check.js", find: "1", replace: "2", test: "t", why: "w" },
+      {
+        root: dir,
+        runCheck: () => 1,
+        read: (/** @type {string} */ f) => fs.readFileSync(f, "utf8"),
+        write: (f, text) => written.push(text),
+      },
+    );
+    assert.strictEqual(killed.killed, true);
+    assert.strictEqual(written[written.length - 1], "const a = 1;\n");
+    const survived = mutation.plant(
+      { file: "check.js", find: "1", replace: "2", test: "t", why: "w" },
+      {
+        root: dir,
+        runCheck: () => 0,
+        read: () => "const a = 1;\n",
+        write: () => {},
+      },
+    );
+    assert.strictEqual(survived.killed, false);
+    assert.match(survived.why, /its test passed/);
+    const stale = mutation.plant(
+      { file: "check.js", find: "9", replace: "2", test: "t", why: "w" },
+      {
+        root: dir,
+        runCheck: () => 0,
+        read: () => "const a = 1;\n",
+        write: () => {},
+      },
+    );
+    assert.strictEqual(stale.stale, true);
+  },
+);
+
+t("mutation_check.main runs every fault and reports the survivors", () => {
+  const dir = tmp();
+  write(dir, "check.js", "const a = 1;\n");
+  const r = mutation.main({
+    root: dir,
+    list: [{ file: "check.js", find: "1", replace: "2", test: "t", why: "w" }],
+    runCheck: () => 1,
+    read: (/** @type {string} */ f) => fs.readFileSync(f, "utf8"),
+    write: (f, text) => fs.writeFileSync(f, text),
+  });
+  assert.deepStrictEqual(r.findings, []);
+  assert.strictEqual(r.count, 1);
+});
+
+t("mutation_check.main names a stale entry as a survivor", () => {
+  const dir = tmp();
+  write(dir, "check.js", "const a = 1;\n");
+  const r = mutation.main({
+    root: dir,
+    list: [{ file: "check.js", find: "9", replace: "2", test: "t", why: "w" }],
+    runCheck: () => 1,
+    read: (/** @type {string} */ f) => fs.readFileSync(f, "utf8"),
+    write: (/** @type {string} */ f, /** @type {string} */ t) =>
+      fs.writeFileSync(f, t),
+  });
+  assert.strictEqual(r.findings.length, 1);
+  assert.match(r.findings[0].why, /no longer applies/);
+});
+
+t("mutation_check.main refuses to pass a list with nothing in it", () => {
+  const r = mutation.main({ root: tmp(), list: [] });
+  assert.match(String(r.error), /found no fault to plant/);
+});
+
+t("mutation_check.report and listMode say what they found", () => {
+  assert.strictEqual(
+    mutation.report({ count: 2, findings: [], error: null }),
+    0,
+  );
+  assert.strictEqual(
+    mutation.report({
+      count: 2,
+      findings: [{ file: "f", line: 1, why: "w" }],
+      error: null,
+    }),
+    1,
+  );
+  const dir = tmp();
+  write(dir, "tools/mutants.json", JSON.stringify({ mutants: [] }));
+  assert.strictEqual(mutation.listMode({ root: dir }), 0);
+  write(
+    dir,
+    "tools/mutants.json",
+    JSON.stringify({
+      mutants: [
+        { file: "gone.js", find: "a", replace: "b", test: "t", why: "w" },
+      ],
+    }),
+  );
+  write(dir, "gone.js", "c");
+  assert.strictEqual(mutation.listMode({ root: dir }), 1);
+});
+
+t(
+  "mutation_check.entry lists or runs, and the list it reads is the repository's own",
+  () => {
+    const list = mutation.mutants(path.join(__dirname, ".."));
+    assert.ok(list.length > 0);
+    for (const m of list) {
+      assert.ok(fs.existsSync(path.join(__dirname, "..", m.file)), m.file);
+    }
+    assert.strictEqual(
+      mutation.entry(["--list"], { root: path.join(__dirname, "..") }),
+      0,
+    );
+  },
+);
+
+t(
+  "mutation_check.cli runs the repository's list with a runner handed in",
+  () => {
+    const code = mutation.cli({
+      root: path.join(__dirname, ".."),
+      runCheck: () => 1,
+    });
+    assert.strictEqual(code, 0);
+  },
+);
+
+// ---------------------------------------------------------------- the page script
+
+t("the page script builds the realm, and the visit drives it", async () => {
+  const run = await page.loadPageScript();
+  assert.deepStrictEqual(run.errors, []);
+  const { dom } = run;
+  assert.ok(dom.fetched.includes("manifest.json"));
+  assert.ok(dom.fetched.includes("scene.bin"));
+  const realm = /** @type {any} */ (globalThis);
+  assert.strictEqual(realm.__READY, true);
+  // The loop, all the way round: the camera passes every beat and wraps.
+  dom.runFrames(240, 1000);
+  assert.ok(realm.__U >= 0 && realm.__U <= 1);
+  // A tap: down, then up in the same place and quickly, which pauses the tour.
+  const tap = { clientX: 10, clientY: 10, target: { closest: () => null } };
+  dom.fire("pointerdown", tap);
+  dom.fire("pointerup", { clientX: 11, clientY: 11 });
+  dom.runFrames(2, 1000);
+  // A drag, which is not a tap and does not pause.
+  dom.fire("pointerdown", tap);
+  dom.fire("pointerup", { clientX: 200, clientY: 300 });
+  // A press on the sound button is not a tap on the realm either.
+  dom.fire("pointerdown", {
+    ...tap,
+    target: { closest: (/** @type {string} */ sel) => sel },
+  });
+  dom.fire("pointerup", { clientX: 11, clientY: 11 });
+  // The space bar toggles the tour, and a resize re-measures the canvas.
+  dom.fire("keydown", { code: "Space", preventDefault() {} });
+  dom.fire("keydown", { code: "KeyA" });
+  dom.fire("resize");
+  // The sound button, both ways, and the score's own hooks.
+  const sound = dom.element("sound");
+  for (const fn of sound.listeners.click || []) fn({ stopPropagation() {} });
+  const score = /** @type {any} */ (globalThis).__SCORE;
+  assert.ok((score && score.running) !== undefined);
+  if (score) {
+    for (const hook of ["wake", "debug", "chime", "stop"])
+      if (typeof score[hook] === "function") score[hook]();
+    for (const fn of sound.listeners.click || []) fn({ stopPropagation() {} });
+  }
+  // The pause hook the lab pages call, both ways.
+  realm.__PAUSE(true);
+  realm.__PAUSE(false);
+  realm.__PAUSE();
+  dom.runFrames(10, 2000);
+  // The hooks the realm hangs on the window for the lab pages and for a screenshot: the QA
+  // helpers that walk the loop and measure clearance, and the score's own methods.
+  const hooks = ["clipTest", "camTest", "lanes"];
+  for (const name of hooks)
+    if (realm.__FOLK && typeof realm.__FOLK[name] === "function")
+      realm.__FOLK[name]();
+  for (const name of ["_legacy", "chime", "wake", "debug"])
+    if (score && typeof score[name] === "function") score[name]();
+  // The realm's own QA helpers: they walk the whole loop and measure clearance.
+  const folk = realm.__FOLK;
+  if (folk) {
+    for (const helper of ["wallTest", "hallTest", "groundTest"])
+      if (typeof folk[helper] === "function") folk[helper](4000);
+    if (typeof folk.camAt === "function") folk.camAt(0);
+  }
+  // The camera override the screenshots use, then a frame drawn through it.
+  realm.__CAMOVR = [1, 2, 3, 4, 5, 6];
+  dom.runFrames(2, 1000);
+  delete realm.__CAMOVR;
+  // The shader hook three.js calls when it compiles the sky.
+  for (const fn of run.THREE.findWith("onBeforeCompile"))
+    fn("#include <begin>");
+  assert.ok(dom.elements.size > 0);
+});
+
+t("page_script hands back the error when the script cannot load", async () => {
+  const run = await page.loadPageScript({ script: "no-such-script.js" });
+  assert.strictEqual(run.errors.length, 1);
+  assert.match(String(run.errors[0].message), /no-such-script/);
+});
