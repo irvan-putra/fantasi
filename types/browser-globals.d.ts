@@ -20,6 +20,8 @@ interface Window {
   __DRAG?: any;
   __SCORE?: any;
   __SC?: any;
+  /** The shape helpers that take no scene, exposed for the unit tests. */
+  __QA?: any;
   __SKY?: any;
   __SKY2?: any;
   __SKYTICK?: any;

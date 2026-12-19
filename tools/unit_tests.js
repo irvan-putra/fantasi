@@ -125,6 +125,39 @@ t("size_budget.sizeOf counts raw bytes and the real gzip length", () => {
 });
 
 t(
+  "check_common.importMapTargets reads the map, and copes with one that has no imports",
+  () => {
+    const html =
+      '<script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>';
+    assert.deepStrictEqual(common.importMapTargets(html), ["./lib/three.js"]);
+    // A map with no imports names nothing, and one that is not JSON is not a map at all.
+    assert.deepStrictEqual(
+      common.importMapTargets(
+        '<script type="importmap">{"scopes":{}}</script>',
+      ),
+      [],
+    );
+    assert.deepStrictEqual(
+      common.importMapTargets('<script type="importmap">not json</script>'),
+      [],
+    );
+  },
+);
+
+t("size_budget.measurePage measures a page at the site root", () => {
+  // A root page names its files from the root itself, with no folder to join them to.
+  const dir = tmp();
+  write(dir, "index.html", '<script src="./app.js?v=9"></script>');
+  write(dir, "app.js", "x".repeat(10));
+  const measured = budget.measurePage(dir, "index.html");
+  // With no folder to join it to, the name is kept as the page wrote it, minus the query.
+  assert.deepStrictEqual(Object.keys(measured.files), [
+    "index.html",
+    "./app.js",
+  ]);
+});
+
+t(
   "size_budget.measurePage adds the page and what it loads, from the page's own folder",
   () => {
     const dir = tmp();
@@ -444,6 +477,27 @@ t(
     assert.deepStrictEqual(stopped, ["lint", "types"]);
   },
 );
+
+t(
+  "run_group.groupArg runs every group when the command line names none",
+  () => {
+    assert.strictEqual(groups.groupArg(undefined), "all");
+    assert.strictEqual(groups.groupArg(""), "all");
+    assert.strictEqual(groups.groupArg("js"), "js");
+  },
+);
+
+t("run_group on a command line refuses a group it does not have", () => {
+  // The command line entry point is its own path through the file, and it fails before it runs a
+  // single check when the group it is given is not in the config.
+  const probe = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "run_group.js"), "nope"],
+    { encoding: "utf8" },
+  );
+  assert.notStrictEqual(probe.status, 0);
+  assert.match(probe.stderr, /no group named nope/);
+});
 
 t("run_group.config reads the repository's own group list", () => {
   const cfg = groups.config();
@@ -1359,13 +1413,60 @@ t("the scale texture is built once and handed back after that", async () => {
   assert.strictEqual(again, first);
 });
 
-t("the fallback chime says nothing when the score is stopped", async () => {
-  await page.loadPageScript();
-  const score = /** @type {any} */ (globalThis).__SCORE;
-  // Called with the score stopped, it has to return before touching the audio graph.
-  const before = /** @type {any} */ (globalThis).__SCORE.debug();
-  score.chime();
-  assert.deepStrictEqual(score.debug(), before);
+t("the fallback chime says nothing when the score is stopped", () => {
+  // The page script is one module, so a load in this process hands back the instance an earlier
+  // test already started: a stopped score needs a process of its own.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript().then((r) => {
+        const score = globalThis.__SCORE;
+        const before = score.debug();
+        // Called with the score stopped, it has to return before touching the audio graph.
+        score.chime();
+        console.log(JSON.stringify({ errors: r.errors.map((e) => e.message), before, after: score.debug(), nodes: r.dom.audio.made.oscillator || 0 }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.deepStrictEqual(out.after, out.before);
+  assert.strictEqual(out.nodes, 0);
+});
+
+t("waking the sound resumes a context that fell asleep again", () => {
+  // A phone that locks while the score is on leaves a context that has to be woken by a gesture.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript().then((r) => {
+        const Real = globalThis.AudioContext;
+        let made = null;
+        globalThis.AudioContext = class extends Real {
+          constructor() {
+            super();
+            made = this;
+          }
+        };
+        const score = globalThis.__SCORE;
+        score.start();
+        made.state = "suspended";
+        score.wake();
+        console.log(JSON.stringify({ errors: r.errors.map((e) => e.message), state: score.debug().state }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.strictEqual(out.state, "running");
 });
 
 t("the camera path wraps backwards to the end of the loop", async () => {
@@ -1375,6 +1476,195 @@ t("the camera path wraps backwards to the end of the loop", async () => {
   const wrapped = folk.camAt(folk.LOOP_MS - 1);
   assert.deepStrictEqual(at.pos, wrapped.pos);
 });
+
+t("a direction with no length does not divide by zero", async () => {
+  await page.loadPageScript();
+  const qa = /** @type {any} */ (globalThis).__QA;
+  assert.deepStrictEqual(qa.unit2(0, 0), [0, 0]);
+  assert.deepStrictEqual(qa.unit2(3, 4), [0.6, 0.8]);
+});
+
+t(
+  "a ring normal falls back to a fixed axis when the tangent is straight up",
+  async () => {
+    const run = await page.loadPageScript();
+    const qa = /** @type {any} */ (globalThis).__QA;
+    const THREE = /** @type {any} */ (run.THREE);
+    // A tangent parallel to up leaves the cross product empty, so the guard picks an axis.
+    const flat = qa.ringNormal(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(0, 2, 0),
+    );
+    assert.deepStrictEqual([flat.x, flat.y, flat.z], [1, 0, 0]);
+    const side = qa.ringNormal(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(0, 0, 1),
+    );
+    assert.deepStrictEqual([side.x, side.y, side.z], [1, 0, 0]);
+    const tilted = qa.ringNormal(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(1, 0, 1),
+    );
+    assert.ok(Math.abs(Math.hypot(tilted.x, tilted.y, tilted.z) - 1) < 1e-9);
+  },
+);
+
+t("only a face whose normal lies flat counts as a wall", async () => {
+  await page.loadPageScript();
+  const qa = /** @type {any} */ (globalThis).__QA;
+  assert.strictEqual(qa.wallFace(0), true);
+  assert.strictEqual(qa.wallFace(0.08), true);
+  assert.strictEqual(qa.wallFace(-0.08), true);
+  // A roof or a slope has a vertical part, so it is not a wall.
+  assert.strictEqual(qa.wallFace(0.5), false);
+});
+
+t(
+  "the chime stays quiet without a context or without a score that is on",
+  async () => {
+    await page.loadPageScript();
+    const qa = /** @type {any} */ (globalThis).__QA;
+    assert.strictEqual(qa.chimeReady(true, null), false);
+    assert.strictEqual(qa.chimeReady(false, {}), false);
+    assert.strictEqual(qa.chimeReady(true, {}), true);
+    assert.strictEqual(qa.ctxTime(null), 0);
+    assert.strictEqual(qa.ctxTime({ currentTime: 1.5 }), 1.5);
+    // A score that never started counts from zero, so the elapsed time is the whole clock.
+    assert.ok(qa.startedFor(0) > 0);
+    assert.ok(Math.abs(qa.startedFor(performance.now())) < 50);
+  },
+);
+
+t("waking the score before there is a context does nothing", () => {
+  // A browser with no Web Audio at all only stays that way in a fresh process: an earlier load
+  // leaves its context on the global.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript({ noAudio: true }).then((r) => {
+        const score = globalThis.__SCORE;
+        score.wake();
+        score.start();
+        console.log(JSON.stringify({ errors: r.errors.map((e) => e.message), state: score.debug().state, running: score.running }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.strictEqual(out.state, "none");
+  assert.strictEqual(out.running, false);
+});
+
+t("a gesture starts a stopped score again", () => {
+  // The score's listeners are registered on the first load, so this needs its own process.
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript().then((r) => {
+        const score = globalThis.__SCORE;
+        const button = r.dom.element("sound");
+        const press = () => {
+          for (const fn of button.listeners.click || []) fn({ stopPropagation() {} });
+        };
+        press();
+        press();
+        score.stop();
+        // A tap on the page starts the score again while the sound is wanted on.
+        r.dom.fire("click", {});
+        console.log(JSON.stringify({ errors: r.errors.map((e) => e.message), running: score.running }));
+        process.exit(0);
+      });`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.strictEqual(probe.status, 0, probe.stderr);
+  const out = JSON.parse(probe.stdout);
+  assert.deepStrictEqual(out.errors, []);
+  assert.strictEqual(out.running, true);
+});
+
+t("a balcony face is rejected when it reads as a roof", async () => {
+  await page.loadPageScript();
+  const folk = /** @type {any} */ (globalThis).__FOLK;
+  // Two hand-built faces at balcony height: one slanted like a roof, one upright like a wall.
+  const wp = new Float32Array([
+    0, 10, 0, 10, 10, 0, 0, 14, 10, 20, 10, 0, 20, 14, 0, 20, 10, 10,
+  ]);
+  /** @type {any[][]} */
+  const slanted = [];
+  folk.balconySpots([0, 1, 2], wp, () => 0, slanted);
+  assert.deepStrictEqual(slanted, []);
+  /** @type {any[][]} */
+  const wall = [];
+  folk.balconySpots([3, 4, 5], wp, () => 0, wall);
+  assert.ok(Array.isArray(wall));
+});
+
+t("a ring around a roofed spot keeps its folk on open ground", async () => {
+  await page.loadPageScript();
+  const folk = /** @type {any} */ (globalThis).__FOLK;
+  /** @type {any[]} */
+  const placed = [];
+  const n = folk.giantRing(-27, -42, 900, placed);
+  assert.strictEqual(placed.length, n);
+  assert.ok(n < 900, "expected most of the ring to be rejected");
+  for (const o of placed) assert.ok(folk.roofAt(o.x, o.z) < 0);
+});
+
+t("a variant nobody was drawn into gets no mesh", async () => {
+  await page.loadPageScript();
+  const folk = /** @type {any} */ (globalThis).__FOLK;
+  assert.deepStrictEqual(folk.slotMeshes({ human0: [] }), []);
+});
+
+t("a spot is free only away from roofs and walls", async () => {
+  await page.loadPageScript();
+  const folk = /** @type {any} */ (globalThis).__FOLK;
+  // Under a roof there is no standing spot at any wall distance.
+  let under = null;
+  let open = null;
+  for (let x = -60; x <= 60 && !(under && open); x += 2) {
+    for (let z = -60; z <= 60 && !(under && open); z += 2) {
+      if (!under && folk.roofAt(x, z) >= 0) under = [x, z];
+      if (!open && folk.roofAt(x, z) < 0 && folk.wallNear(x, z)[0] >= 2)
+        open = [x, z];
+    }
+  }
+  assert.ok(under, "expected a spot under a roof");
+  assert.ok(open, "expected an open spot");
+  assert.strictEqual(folk.spotFree(under[0], under[1], 1.6), null);
+  // Out in the open it reports the wall distance, and asks for the distance the caller wants.
+  assert.strictEqual(
+    folk.spotFree(open[0], open[1], 1.6),
+    folk.wallNear(open[0], open[1])[0],
+  );
+  assert.strictEqual(folk.spotFree(open[0], open[1], 1e9), null);
+});
+
+t(
+  "the crowd sway moves every seventh figure and leaves the rest alone",
+  async () => {
+    await page.loadPageScript();
+    const qa = /** @type {any} */ (globalThis).__QA;
+    // Fourteen figures, so the every-seventh step lands on figures 0 and 7.
+    const arr = new Float32Array(14 * 3);
+    arr.fill(0);
+    qa.swayCrowd(arr, 0);
+    // A swayed figure gets its height, and only its height.
+    assert.ok(Math.abs(arr[1] - 1.1) < 1e-6);
+    assert.strictEqual(arr[0], 0);
+    assert.strictEqual(arr[2], 0);
+    assert.ok(Math.abs(arr[7 * 3 + 1] - (1.1 + Math.sin(7) * 0.35)) < 1e-5);
+    // The figures between them are left alone, and so is an empty crowd.
+    assert.strictEqual(arr[1 * 3 + 1], 0);
+    qa.swayCrowd(new Float32Array(0), 0);
+  },
+);
 
 t("the sound button starts a stopped score and wakes a running one", () => {
   // The button is registered on the first load's element, so this needs a process of its own: a

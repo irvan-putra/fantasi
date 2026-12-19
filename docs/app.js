@@ -2500,9 +2500,7 @@ function makeDragon(colorHex, ph0) {
       const a = waved[Math.max(0, i - 1)],
         b = waved[Math.min(RINGS - 1, i + 1)];
       Tv.subVectors(b, a).normalize();
-      Nv.crossVectors(up, Tv);
-      if (Nv.lengthSq() < 1e-6) Nv.set(1, 0, 0);
-      else Nv.normalize();
+      Nv.copy(ringNormal(up, Tv));
       Bv.crossVectors(Tv, Nv).normalize();
       frames[i].N.copy(Nv);
       frames[i].B.copy(Bv);
@@ -2670,11 +2668,7 @@ function _dragonWorld() {
       const uu = L.ts[0] + k / N,
         a = crpos(L, uu),
         b = crpos(L, uu + 0.002);
-      let tx = b[0] - a[0],
-        tz = b[2] - a[2];
-      const ln = Math.hypot(tx, tz) || 1;
-      tx /= ln;
-      tz /= ln;
+      const [tx, tz] = unit2(b[0] - a[0], b[2] - a[2]);
       const nx = -tz * HW,
         nz = tx * HW;
       pos.push(a[0] + nx, a[1] - 6, a[2] + nz, a[0] - nx, a[1] - 6, a[2] - nz);
@@ -3026,11 +3020,83 @@ let crowdMat, crowdPts, crowdBase;
 }
 function tickCrowd(t) {
   const pa = crowdPts.geometry.attributes.position;
-  const n = pa.array.length / 3;
-  for (let i = 0; i < n; i += 7) {
-    pa.array[i * 3 + 1] = 1.1 + Math.sin(t * 2.2 + i) * 0.35;
-  }
+  swayCrowd(pa.array, t);
   pa.needsUpdate = true;
+}
+
+/**
+ * The frame of a dragon ring: a normal across the ring, and the up axis as the fallback when the
+ * tangent points straight up and the cross product has no length.
+ * @param {any} up
+ * @param {any} tv
+ * @returns {any}
+ */
+function ringNormal(up, tv) {
+  const n = new THREE.Vector3().crossVectors(up, tv);
+  if (n.lengthSq() < 1e-6) n.set(1, 0, 0);
+  else n.normalize();
+  return n;
+}
+
+/**
+ * The sway every seventh crowd vertex gets: a plain array in, so a test can hand it an empty one.
+ * @param {Float32Array} arr
+ * @param {number} t
+ */
+function swayCrowd(arr, t) {
+  const n = arr.length / 3;
+  for (let i = 0; i < n; i += 7)
+    arr[i * 3 + 1] = 1.1 + Math.sin(t * 2.2 + i) * 0.35;
+}
+
+/**
+ * A direction with a length, or a zero one when there is no direction to normalise.
+ * @param {number} dx
+ * @param {number} dz
+ * @returns {[number, number]}
+ */
+function unit2(dx, dz) {
+  const l = Math.hypot(dx, dz) || 1;
+  return [dx / l, dz / l];
+}
+
+/**
+ * A surface is flat enough to stand on when its normal points up: a wall reads as a normal with
+/**
+ * A wall face, as opposed to a roof or a slope: its normal lies flat, with almost no vertical part.
+ * @param {number} ny
+ * @returns {boolean}
+ */
+function wallFace(ny) {
+  return Math.abs(ny) <= 0.08;
+}
+
+/**
+ * The fallback chime needs a score that is on and a live audio context.
+ * @param {boolean} on
+ * @param {any} c
+ * @returns {boolean}
+ */
+function chimeReady(on, c) {
+  return on && !!c;
+}
+
+/**
+ * The context clock, or zero before there is a context to read it from.
+ * @param {any} c
+ * @returns {number}
+ */
+function ctxTime(c) {
+  return c ? c.currentTime : 0;
+}
+
+/**
+ * Milliseconds since the score started; a score that never started counts from zero.
+ * @param {number} [t0]
+ * @returns {number}
+ */
+function startedFor(t0) {
+  return performance.now() - (t0 || 0);
 }
 
 // ---------------- beats / camera (closed seamless loop) ----------------
@@ -3397,7 +3463,7 @@ const Score = (() => {
   }
   const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
   function chime() {
-    if (!running || !ctx) return;
+    if (!chimeReady(running, ctx)) return;
     const f =
       SCALE[Math.floor(Math.random() * SCALE.length)] *
       (Math.random() < 0.3 ? 2 : 1);
@@ -3492,7 +3558,7 @@ const Score = (() => {
       if (this._filt)
         this._filt.frequency.setTargetAtTime(
           700 + brightness * 900,
-          ctx ? ctx.currentTime : 0,
+          ctxTime(ctx),
           1.5,
         );
       if (trackFilt && ctx)
@@ -3544,8 +3610,7 @@ $("sound").addEventListener("click", (e) => {
   if (
     soundWanted &&
     Score.running &&
-    (Score.debug().state !== "running" ||
-      performance.now() - (Score.t0 || 0) < 1500)
+    (Score.debug().state !== "running" || startedFor(Score.t0) < 1500)
   ) {
     Score.wake();
     return;
@@ -4277,6 +4342,13 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
       }
     return [bd, bx, bz];
   };
+  // A spot to stand on, as the distance to the nearest wall, or null when it is under a roof or
+  // closer to a wall than the caller allows.
+  const spotFree = (x, z, minWall) => {
+    if (roofAt(x, z) >= 0) return null;
+    const wd = wallNear(x, z)[0];
+    return wd >= minWall ? wd : null;
+  };
   const ground = [],
     roofs = [],
     balc = [];
@@ -4361,10 +4433,17 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
       ]);
     }
   }
-  // balcony ledges: flush to a wall face, outward side open (no roof overhead, no other wall within 1.5 m)
-  {
+  /**
+   * Balcony ledges: flush to a wall face with the outward side open. The wall triangles come in
+   * as arguments, so a test can hand it one face at a time.
+   * @param {ArrayLike<number>} wi wall triangle indices
+   * @param {ArrayLike<number>} wp wall vertex positions
+   * @param {() => number} rnd
+   * @param {any[][]} out
+   */
+  const balconySpots = (wi, wp, rnd, out) => {
     const nt = wi.length / 3;
-    for (let t = 0; t < nt && balc.length < 3500; t++) {
+    for (let t = 0; t < nt && out.length < 3500; t++) {
       if (rnd() > 0.2) continue;
       const a = wi[t * 3] * 3,
         b = wi[t * 3 + 1] * 3,
@@ -4388,7 +4467,7 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
       nx /= ln;
       ny /= ln;
       nz /= ln;
-      if (Math.abs(ny) > 0.08) continue;
+      if (!wallFace(ny)) continue;
       const hn = Math.hypot(nx, nz);
       nx /= hn;
       nz /= hn;
@@ -4428,7 +4507,7 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
       const lx = cx + nx * 1.75,
         lz = cz + nz * 1.75,
         sgn = rnd() < 0.5 ? -1 : 1;
-      balc.push([
+      out.push([
         lx + tx * 0.8 * sgn,
         fy,
         lz + tz * 0.8 * sgn,
@@ -4437,7 +4516,8 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
         lz,
       ]);
     }
-  }
+  };
+  balconySpots(wi, wp, rnd, balc);
   const shuffle = (a) => {
     for (let i = a.length - 1; i > 0; i--) {
       const j = (rnd() * (i + 1)) | 0;
@@ -4597,9 +4677,8 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
         if (u < 0 || u > L || Math.abs(off) < 1.8) continue;
         const x = ax + ux * u + px * off * side,
           z = az + uz * u + pz * off * side;
-        if (roofAt(x, z) >= 0) continue;
-        const wd = wallNear(x, z)[0];
-        if (wd < 2.0) continue;
+        const wd = spotFree(x, z, 2.0);
+        if (wd === null) continue;
         if (items.some((o) => Math.hypot(o.x - x, o.z - z) < 1.6)) continue;
         const rr = rnd();
         let mode, yaw;
@@ -4661,25 +4740,34 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
   });
   FOLK_COUNT.giant++; // v23w: the giant of the Giant of the Lanes beat
   // v23bq: a lively crowd ringed around the giant (never at its crotch: keep-out below), kids and lantern folk looking up
-  {
+  /**
+   * The crowd ringed around the giant, on open ground and clear of the folk already placed.
+   * The centre comes in as arguments, so a test can ring a spot with nothing free around it.
+   * @param {number} ax
+   * @param {number} az
+   * @param {number} want
+   * @param {any[]} out
+   * @returns {number} how many were placed
+   */
+  const giantRing = (ax, az, want, out) => {
     let sg = 41;
     const rg = () => (sg = (sg * 9301 + 49297) & 65535) / 65535;
-    let made2 = 0;
-    for (let t = 0; t < 900 && made2 < 34; t++) {
+    let made = 0;
+    for (let t = 0; t < 900 && made < want; t++) {
       const a = rg() * 6.2832,
         r = 5.5 + rg() * 13,
-        x = 188.6 + Math.cos(a) * r,
-        z = 196.7 + Math.sin(a) * r;
-      if (roofAt(x, z) >= 0 || wallNear(x, z)[0] < 1.6) continue;
+        x = ax + Math.cos(a) * r,
+        z = az + Math.sin(a) * r;
+      if (spotFree(x, z, 1.6) === null) continue;
       if (items.some((o) => Math.hypot(o.x - x, o.z - z) < 1.7)) continue;
       const q = rg(),
         race = q < 0.62 ? "human" : q < 0.8 ? "elf" : "dwarf",
         mode = rg() < 0.35 ? 3 : rg() < 0.5 ? 2 : rg() < 0.5 ? 4 : 1;
       const yaw =
         rg() < 0.6
-          ? Math.atan2(188.6 - x, 196.7 - z) + (rg() - 0.5) * 0.5
+          ? Math.atan2(ax - x, az - z) + (rg() - 0.5) * 0.5
           : rg() * 6.28;
-      items.push({
+      out.push({
         race,
         v: (rg() * 12) | 0,
         x,
@@ -4695,10 +4783,11 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
         mode,
       });
       FOLK_COUNT[race]++;
-      made2++;
+      made++;
     }
-    window.__GIANTRING = made2;
-  }
+    return made;
+  };
+  window.__GIANTRING = giantRing(188.6, 196.7, 34, items);
   // v23bg: keep ground folk out of the Festival Hall and the ground props (carts, drums, picnics, smith, mules, kids, procession)
   {
     const Z = [
@@ -4768,42 +4857,55 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
     o.vi = o.v % nv;
     slots[o.race + o.vi].push(o);
   }
-  const animated = [];
-  for (const key in slots) {
-    const list = slots[key];
-    if (!list.length) continue;
-    const race = key.replace(/\d+$/, ""),
-      v = +key.slice(race.length);
-    const mat = new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      emissive: 0x3a2a20,
-      emissiveIntensity: 1.0,
-    });
-    lamb.push(mat);
-    animate(mat, race);
-    const geoF = BUILD[race](v);
-    geoF.setAttribute(
-      "aAct",
-      new THREE.InstancedBufferAttribute(new Float32Array(list.length * 2), 2),
-    );
-    const im = new THREE.InstancedMesh(geoF, mat, list.length);
-    im.frustumCulled = false;
-    list.forEach((o, i) => {
-      geoF.attributes.aAct.setXY(i, o.ph, o.mode);
-      o.im = im;
-      o.i = i;
-      animated.push(o);
-      const s = SC[race] * (o.w === "g" ? 1 : 1.3);
-      dummy.position.set(o.x, o.y, o.z);
-      dummy.rotation.set(0, o.yaw, 0);
-      dummy.scale.setScalar(s);
-      dummy.updateMatrix();
-      im.setMatrixAt(i, dummy.matrix);
-      o.s = s;
-    });
-    im.instanceMatrix.needsUpdate = true;
-    scene.add(im);
-  }
+  /**
+   * One instanced mesh per race and variant. The slots come in as arguments, so a test can
+   * hand it a variant nobody was drawn into.
+   * @param {Record<string, any[]>} slots
+   * @returns {any[]} the figures that got a mesh
+   */
+  const slotMeshes = (slots) => {
+    const animated = [];
+    for (const key in slots) {
+      const list = slots[key];
+      if (!list.length) continue;
+      const race = key.replace(/\d+$/, ""),
+        v = +key.slice(race.length);
+      const mat = new THREE.MeshLambertMaterial({
+        vertexColors: true,
+        emissive: 0x3a2a20,
+        emissiveIntensity: 1.0,
+      });
+      lamb.push(mat);
+      animate(mat, race);
+      const geoF = BUILD[race](v);
+      geoF.setAttribute(
+        "aAct",
+        new THREE.InstancedBufferAttribute(
+          new Float32Array(list.length * 2),
+          2,
+        ),
+      );
+      const im = new THREE.InstancedMesh(geoF, mat, list.length);
+      im.frustumCulled = false;
+      list.forEach((o, i) => {
+        geoF.attributes.aAct.setXY(i, o.ph, o.mode);
+        o.im = im;
+        o.i = i;
+        animated.push(o);
+        const s = SC[race] * (o.w === "g" ? 1 : 1.3);
+        dummy.position.set(o.x, o.y, o.z);
+        dummy.rotation.set(0, o.yaw, 0);
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+        o.s = s;
+      });
+      im.instanceMatrix.needsUpdate = true;
+      scene.add(im);
+    }
+    return animated;
+  };
+  const animated = slotMeshes(slots);
   ledgeSpots.forEach((o, i) => {
     dummy.position.set(o.lx, o.y - 0.25, o.lz);
     dummy.rotation.set(0, o.ledgeYaw, 0);
@@ -5814,6 +5916,10 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
     items,
     roofAt,
     wallNear,
+    spotFree,
+    balconySpots,
+    giantRing,
+    slotMeshes,
     clipTest,
     camTest,
     focusOk: _focusOk,
@@ -5847,6 +5953,17 @@ clearTimeout(stallTimer);
   if (q) window.__CAMOVR = q.split(",").map(Number);
 }
 window.__SC = { scene, camera, THREE };
+// The shape helpers below are plain functions with no scene in them, so a test hands them its own
+// input: a zero-length direction, a degenerate tangent, an empty sway array.
+window.__QA = {
+  unit2,
+  ringNormal,
+  wallFace,
+  swayCrowd,
+  chimeReady,
+  ctxTime,
+  startedFor,
+};
 const PIN_U = (() => {
   const p = new URLSearchParams(location.search).get("u");
   return p === null ? -1 : parseFloat(p);

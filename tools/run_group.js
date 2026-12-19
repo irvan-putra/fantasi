@@ -64,6 +64,13 @@ function main(name, opts) {
   return 0;
 }
 
-if (require.main === module) process.exitCode = main(process.argv[2] || "all");
+/**
+ * The group a command line names, or every group when it names none.
+ * @param {string} [arg]
+ * @returns {string}
+ */
+const groupArg = (arg) => arg || "all";
 
-module.exports = { CONFIG, config, stepsFor, main };
+if (require.main === module) process.exitCode = main(groupArg(process.argv[2]));
+
+module.exports = { CONFIG, config, stepsFor, main, groupArg };
