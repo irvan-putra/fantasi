@@ -1349,7 +1349,7 @@ t("the sound button starts a stopped score and wakes a running one", () => {
     process.execPath,
     [
       "-e",
-      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript().then((r) => {
+      `require(${JSON.stringify(path.join(__dirname, "page_script.js"))}).loadPageScript().then(async (r) => {
         const score = globalThis.__SCORE;
         const button = r.dom.element("sound");
         const click = () => {
@@ -1362,6 +1362,14 @@ t("the sound button starts a stopped score and wakes a running one", () => {
         seen.push(score.running);
         click();
         seen.push(score.running, score.debug().state);
+        // A press more than a second and a half after the start is a mute, not an unlock.
+        await new Promise((resolve) => setTimeout(resolve, 1700));
+        click();
+        seen.push(score.running, score.debug().state);
+        // A click anywhere else starts the score again if it is stopped.
+        score.stop();
+        r.dom.fire("click", {});
+        seen.push(score.running);
         console.log(JSON.stringify({ errors: r.errors.map((e) => e.message), seen }));
         process.exit(0);
       });`,
@@ -1372,7 +1380,17 @@ t("the sound button starts a stopped score and wakes a running one", () => {
   const out = JSON.parse(probe.stdout);
   assert.deepStrictEqual(out.errors, []);
   // The first press only flips the intent, the second starts the score, the third wakes it.
-  assert.deepStrictEqual(out.seen, [false, true, true, "running"]);
+  // The late press mutes, so the score stops while the context stays running, and a click
+  // elsewhere does nothing while the sound is wanted off.
+  assert.deepStrictEqual(out.seen, [
+    false,
+    true,
+    true,
+    "running",
+    false,
+    "running",
+    false,
+  ]);
 });
 
 t(

@@ -581,7 +581,7 @@ function mergeGeos(items) {
     nrm = [],
     col = [];
   for (const it of items) {
-    const g = it.g.index ? it.g.toNonIndexed() : it.g;
+    const g = it.g.toNonIndexed();
     const p = g.attributes.position.array,
       nn = g.attributes.normal.array;
     for (let i = 0; i < p.length; i += 3) {
@@ -831,7 +831,7 @@ function lmLambert() {
   _lmLamberts.push(m);
   return m;
 }
-function lmHaloAt(x, y, z, size, hex, opacity) {
+function lmHaloAt(x, y, z, size, hex, opacity = 0.75) {
   const g = new THREE.BufferGeometry();
   g.setAttribute(
     "position",
@@ -842,7 +842,7 @@ function lmHaloAt(x, y, z, size, hex, opacity) {
     map: haloTex,
     color: hex,
     transparent: true,
-    opacity: opacity || 0.75,
+    opacity,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
@@ -957,7 +957,7 @@ function lmHaloAt(x, y, z, size, hex, opacity) {
   const haloA = lmHaloAt(CX, CY + 32, CZ, 110, 0x7fd8ff, 0.55);
   const haloB = lmHaloAt(CX, CY + 8, CZ, 60, 0xb48aff, 0.4);
   lmTickers.push((t) => {
-    const u = window.__U !== undefined ? window.__U : 0;
+    const u = window.__U;
     // ignition window: facets ignite in cascade as the camera settles into the beat (pure function of u)
     const r0 = Math.min(Math.max((u - 0.795) / 0.02, 0), 1);
     const r1 = Math.min(Math.max((0.865 - u) / 0.02, 0), 1);
@@ -3602,7 +3602,7 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
     sy = 1,
     sz = 1,
   ) => {
-    let g = geo.index ? geo.toNonIndexed() : geo;
+    let g = geo.toNonIndexed();
     g.scale(sx, sy, sz);
     g.rotateX(rx);
     g.rotateZ(rz);
@@ -3737,7 +3737,7 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
       );
     return out;
   };
-  const man = (o, extra) => {
+  const man = (o, extra = []) => {
     const gs = [
       T(1, part(box(0.17, 0.82, 0.18), o.pants, -0.11, 0.41, 0)),
       T(2, part(box(0.17, 0.82, 0.18), o.pants, 0.11, 0.41, 0)),
@@ -3754,7 +3754,7 @@ const FOLK_COUNT = { human: 0, elf: 0, dwarf: 0, giant: 0 };
         ),
       ),
       ...FACE(o.off || 0.022),
-      ...(extra || []),
+      ...extra,
     ];
     const g = merge(gs);
     if (o.sx !== 1 || o.sy !== 1) {
