@@ -3043,18 +3043,10 @@ const _beat = (
   walk,
   H = 62,
   lift = 0,
-  back = 0,
 ) => {
-  // v23az: columns look slightly down the lane (never top-down); figure beats pull back for breathing room
-  const sh = (p, l) => {
-    if (!back) return p;
-    const dx = p[0] - l[0],
-      dz = p[2] - l[2],
-      L = Math.hypot(dx, dz) || 1;
-    return [p[0] + (dx / L) * back, p[1] + back * 0.3, p[2] + (dz / L) * back];
-  };
-  const a = sh(a0, look0),
-    b = sh(b0, look1);
+  // v23az: columns look slightly down the lane (never top-down)
+  const a = a0,
+    b = b0;
   const hl = (l, p, y) => [l[0], Math.max(l[1], y - 6), l[2]];
   return [
     {
