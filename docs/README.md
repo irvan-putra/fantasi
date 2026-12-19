@@ -40,4 +40,4 @@ All substantive code (the data pipeline, the tiler and the map viewer) was writt
 
 ---
 
-*Substantive code in this repo (data pipeline, tile builder, map viewer) was AI-written by zai/glm-5.3-flash served by Fenrir (promo credits from IDSW 2026), steered by Instinct. Total Fenrir spend: US$0.0434 (see `gen/ledger.jsonl`). AI-written; not fully reviewed by Irvan.*
+_Substantive code in this repo (data pipeline, tile builder, map viewer) was AI-written by zai/glm-5.3-flash served by Fenrir (promo credits from IDSW 2026), steered by Instinct. Total Fenrir spend: US$0.0434 (see `gen/ledger.jsonl`). AI-written; not fully reviewed by Irvan._

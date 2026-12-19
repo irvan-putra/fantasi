@@ -14,8 +14,7 @@ content; nothing here is load-bearing documentation.
 - **Recompute, don't ship.** The size-coding wiki's effect notes favor closed-form math
   over stored assets: palettes, placements and motion derived from indices and time.
   Source: <http://www.sizecoding.org/wiki/Design_Tips_and_Demoscene_effects_with_pseudo_code>
-- **Mobile GPUs need restraint.** Aras Pranckevicius' "Fast Mobile Shaders" (SIGGRAPH
-  2011) and ARM's "Moving Mobile Graphics" (SIGGRAPH 2015) both stress: minimize draw
+- **Mobile GPUs need restraint.** Aras Pranckevicius' "Fast Mobile Shaders" (SIGGRAPH 2011) and ARM's "Moving Mobile Graphics" (SIGGRAPH 2015) both stress: minimize draw
   calls, avoid full-screen post-processing passes, prefer cheap approximations
   (vertex/cheap-fragment work) over physically-based effects on tile-based mobile GPUs.
   Sources: <https://www.aras-p.info/texts/files/FastMobileShaders_siggraph2011.pdf>,
@@ -50,7 +49,7 @@ content; nothing here is load-bearing documentation.
 - **Progressive detail over the network.** A small coarse tile set renders first;
   detail tiles stream in, retry with backoff on failure, and a "lite mode"
   (saveData/2G) skips road tiles and caps building tiles. This mirrors the demoscene
-  habit of showing *something* correct early rather than a blank.
+  habit of showing _something_ correct early rather than a blank.
 
 ## Unverified / open
 
