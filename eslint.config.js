@@ -18,14 +18,12 @@ module.exports = [
       ".tools/**",
       // three.js, as it ships: a vendored build, not our source.
       "docs/lib/**",
-      "docs/v2/lib/**",
-      "site/v2/lib/**",
       // Console snippets pasted into the lab pages by hand: not modules, not scripts.
       "docs/lab/tests/**",
     ],
   },
   {
-    files: ["docs/**/*.js", "site/**/*.js"],
+    files: ["docs/**/*.js"],
     languageOptions: {
       sourceType: "module",
       ecmaVersion: 2022,

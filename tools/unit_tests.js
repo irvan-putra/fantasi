@@ -607,8 +607,8 @@ t(
       error: null,
     });
     const bad = await a11yBrowser.auditOne({
-      rel: "index.html",
-      base: "site",
+      rel: "lab/style.html",
+      base: "docs",
       axe: async () => {
         throw new Error("the tab went away");
       },
@@ -617,7 +617,7 @@ t(
       navigate: async () => {},
     });
     assert.deepStrictEqual(bad, {
-      file: "site/index.html",
+      file: "docs/lab/style.html",
       violations: [],
       error: "the tab went away",
     });

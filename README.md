@@ -14,15 +14,9 @@ Inspired by [Gabriel Chua's 1:1 Singapore flythrough](https://www.threads.com/sh
 
 All substantive code (the data pipeline, the tiler, the viewers, the realm's creative direction) was written by AI models served by [Fenrir](https://fenrir.lio.id) — **GLM-5.3-Flash** for the original pipeline and viewer, **qwen3.8-27b** for the daylight redesign, the fantasy direction, the v2 film arc and creature modules — steered through a small driver harness (`gen/driver.py`) with briefs in `gen/briefs/`. Token spend is logged in `gen/ledger.jsonl`. AI-written and not fully reviewed. Techniques and sources: `docs/procedural-demoscene-notes.md`.
 
-## v2 scene pipeline
+## Shipped page
 
-- `site/v2/` the baked realm: `manifest.json` (sections, camera beats, prop placements) + `scene.bin` (packed Float32/Uint8 geometry) + `app.js` + vendored three.js
-- The bake script triangulates real footprints (Douglas-Peucker simplified), extrudes stylized heights, assigns a jewel palette, splits near/detail vs far/instanced LOD by distance to the camera path, and places props with a seeded RNG
-
-## v1 data pipeline (historical)
-
-- `site/tiles/` z15 building tiles, z14 road tiles, z12 coarse preview tiles, plus `index.json` and the poster
-- `pipeline/build_tiles.py` (model-written, flag-driven) builds any bbox: `slice`, `roads`, `finalize`, `index`, `coarse` modes, each resumable and memory-bounded
+The live page is `docs/index.html`. It loads `docs/app.js` and the committed scene assets as static files; there is no build step at serve time.
 
 ## Data
 
@@ -62,8 +56,6 @@ branches; `.c8rc.json` gates exactly that, and the gate is the floor. The branch
 are short-circuit operands and defaults that a scene built from the committed data never takes the
 other way, plus the browser driver's error paths, which need a browser to fail.
 
-Three things are deliberately outside the gate, and they are older copies rather than the shipped
-page: `docs/v2/` (an earlier build of the same script, not linked from anywhere), `site/` (the
-source the site had before it moved into `docs/`), and `docs/lab/tests/` (console snippets pasted
-into the lab page by hand, some of which do not parse as scripts). They are still linted, formatted
-and type-checked.
+The hand-pasted console snippets under `docs/lab/tests/` are outside the gate because they are
+fragments pasted into the lab page and some do not parse as scripts. The surrounding page is checked
+normally.

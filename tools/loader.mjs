@@ -14,7 +14,7 @@ export async function resolve(specifier, context, next) {
 }
 
 export async function load(url, context, next) {
-  if (url.includes("/docs/app.js") || url.includes("/docs/v2/app.js")) {
+  if (url.includes("/docs/app.js")) {
     const source = await readFile(new URL(url), "utf8");
     const rewritten = source.replace(
       /import \* as THREE from "three";/,
