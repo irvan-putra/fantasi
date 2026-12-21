@@ -3,7 +3,7 @@
 Composed in code by an AI (Claude, via Instinct) for Irvan Putra, hand-written note data.
 Synthesis approach (additive/FM plucks, detuned pads, filtered-noise percussion, seamless loop by folding the reverb tail,
 RMS-normalise + limiter) follows the score kit of github.com/cth9191/animate (MIT, (c) 2026 cth9191), as vendored in
-github.com/irvan-putra/animate. No existing melody is quoted. Mid-frequency voicing on purpose: phone speakers lose < 150 Hz."""
+github.com/irvan-putra/bayang. No existing melody is quoted. Mid-frequency voicing on purpose: phone speakers lose < 150 Hz."""
 import numpy as np, sys
 from scipy.signal import fftconvolve, butter, sosfilt
 SR = 44100
