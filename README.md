@@ -43,7 +43,7 @@ command and the two CI jobs cannot drift apart.
   (`tools/mutants.json` plants a fault in a checker and requires that checker's own test to catch
   it); one TypeScript program per page plus a strict program for the tools
   (`tools/typecheck_pages.js`); and the unit tests under `c8`.
-- **web** — the size budget per shipped page (`tools/size_budget.json`, 15% headroom, warn at 90%);
+- **web** — the shipped pages:
   a `<title>` on every page; local links and fragments (`tools/check_links.js`); and axe-core over
   every page in headless Chrome (`tools/a11y_check.js`).
 

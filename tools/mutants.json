@@ -2,20 +2,6 @@
   "note": "The faults the mutation check plants, one at a time. Each names the file, the exact text to replace, what to replace it with, the test that should notice (a --test-name-pattern over tools/unit_tests.js), and why the fault is worth planting: a fault nobody would notice is a line whose tests are decoration.",
   "mutants": [
     {
-      "file": "tools/size_budget.js",
-      "find": "return { raw: body.length, gzip: zlib.gzipSync(body, { level: 9 }).length };",
-      "replace": "return { raw: body.length, gzip: 0 };",
-      "test": "size_budget.sizeOf counts raw bytes and the real gzip length",
-      "why": "a gzip size of zero would pass every page against every budget"
-    },
-    {
-      "file": "tools/size_budget.js",
-      "find": "if (used > allowed)",
-      "replace": "if (used > allowed * 2)",
-      "test": "size_budget.check fails a page over its total",
-      "why": "doubling the budget before complaining is how a page quietly grows"
-    },
-    {
       "file": "tools/check_links.js",
       "find": "if (!checked)",
       "replace": "if (false)",

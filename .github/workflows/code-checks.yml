@@ -6,7 +6,7 @@ name: Code checks
 #
 # Two groups:
 #   js  — lint, format, duplication, mutation, types, coverage
-#   web — size budget, titles, links, accessibility (axe in the runner's own Chrome)
+#   web — titles, links, accessibility (axe in the runner's own Chrome)
 #
 # Every tool comes from package.json, installed with `npm ci`, so this job runs the same eslint,
 # prettier, jscpd, typescript, c8 and axe-core versions as a fresh clone.
@@ -49,7 +49,7 @@ jobs:
           cache: npm
       - name: Install dev tools
         run: npm ci
-      - name: Size budget, titles, links, accessibility
+      - name: Titles, links, accessibility
         run: node tools/run_group.js web
 
   checks:

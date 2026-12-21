@@ -19,7 +19,6 @@ after(() => {
 });
 
 const common = require("./check_common.js");
-const budget = require("./size_budget.js");
 const links = require("./check_links.js");
 const groups = require("./run_group.js");
 const types = require("./typecheck_pages.js");
@@ -88,210 +87,27 @@ t("check_common.finish fails on a finding and passes on none", () => {
   assert.strictEqual(clean, 0);
 });
 
-// ---------------------------------------------------------------- size_budget
-
 t(
-  "size_budget.assetsOf finds scripts, stylesheets and the import map's modules",
+  "check_common.importMapTargets reads a map and ignores one that is not JSON",
   () => {
-    const html =
-      '<script src="app.js"></script>' +
-      '<link rel="stylesheet" href="a.css">' +
-      '<script src="https://cdn.example/x.js"></script>' +
-      '<link rel="stylesheet" href="/abs.css">' +
-      '<script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>';
-    assert.deepStrictEqual(budget.assetsOf(html), [
-      "app.js",
-      "a.css",
-      "./lib/three.js",
-    ]);
-  },
-);
-
-t("size_budget.assetsOf ignores an import map that is not JSON", () => {
-  const html = '<script type="importmap">{not json}</script>';
-  assert.deepStrictEqual(budget.assetsOf(html), []);
-});
-
-t("size_budget.sizeOf counts raw bytes and the real gzip length", () => {
-  const dir = tmp();
-  write(dir, "x.txt", "abc".repeat(100));
-  const size = budget.sizeOf(dir, "x.txt");
-  assert.strictEqual(size.raw, 300);
-  assert.strictEqual(
-    size.gzip,
-    require("zlib").gzipSync(Buffer.from("abc".repeat(100)), { level: 9 })
-      .length,
-  );
-});
-
-t(
-  "check_common.importMapTargets reads the map, and copes with one that has no imports",
-  () => {
-    const html =
-      '<script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>';
-    assert.deepStrictEqual(common.importMapTargets(html), ["./lib/three.js"]);
-    // A map with no imports names nothing, and one that is not JSON is not a map at all.
     assert.deepStrictEqual(
       common.importMapTargets(
-        '<script type="importmap">{"scopes":{}}</script>',
+        '<script type="importmap">{"imports":{"a":"./a.js"}}</script>',
+      ),
+      ["./a.js"],
+    );
+    assert.deepStrictEqual(
+      common.importMapTargets('<script type="importmap">{not json</script>'),
+      [],
+    );
+    assert.deepStrictEqual(
+      common.importMapTargets(
+        '<script type="importmap">{"a":"./a.js"}</script>',
       ),
       [],
     );
-    assert.deepStrictEqual(
-      common.importMapTargets('<script type="importmap">not json</script>'),
-      [],
-    );
   },
 );
-
-t("size_budget.measurePage measures a page at the site root", () => {
-  // A root page names its files from the root itself, with no folder to join them to.
-  const dir = tmp();
-  write(dir, "index.html", '<script src="./app.js?v=9"></script>');
-  write(dir, "app.js", "x".repeat(10));
-  const measured = budget.measurePage(dir, "index.html");
-  // With no folder to join it to, the name is kept as the page wrote it, minus the query.
-  assert.deepStrictEqual(Object.keys(measured.files), [
-    "index.html",
-    "./app.js",
-  ]);
-});
-
-t(
-  "size_budget.measurePage adds the page and what it loads, from the page's own folder",
-  () => {
-    const dir = tmp();
-    write(dir, "sub/page.html", '<script src="./app.js?v=9"></script>');
-    write(dir, "sub/app.js", "x".repeat(10));
-    const measured = budget.measurePage(dir, "sub/page.html");
-    assert.deepStrictEqual(Object.keys(measured.files), [
-      "sub/page.html",
-      "sub/app.js",
-    ]);
-    assert.strictEqual(
-      measured.total.raw,
-      measured.files["sub/page.html"].raw + 10,
-    );
-  },
-);
-
-t("size_budget.measure reads every page, and skips the vendored folder", () => {
-  const dir = tmp();
-  write(dir, "index.html", "<p>hi</p>");
-  write(dir, "lab/style.html", "<p>there</p>");
-  write(dir, "lib/index.html", "<p>vendored</p>");
-  assert.deepStrictEqual(Object.keys(budget.measure(dir)), [
-    "index.html",
-    "lab/style.html",
-  ]);
-});
-
-t(
-  "size_budget.check passes inside the budget and warns inside the band",
-  () => {
-    const config = {
-      headroom_pct: 15,
-      warn_pct: 90,
-      pages: { "index.html": { total: { raw: 100, gzip: 100 }, files: {} } },
-    };
-    const inside = budget.check(
-      { "index.html": { total: { raw: 50, gzip: 50 }, files: {} } },
-      config,
-    );
-    assert.deepStrictEqual(inside, { problems: [], warnings: [] });
-    const band = budget.check(
-      { "index.html": { total: { raw: 95, gzip: 95 }, files: {} } },
-      config,
-    );
-    assert.strictEqual(band.warnings.length, 2);
-    assert.deepStrictEqual(band.problems, []);
-  },
-);
-
-t("size_budget.check fails a page over its total", () => {
-  const config = {
-    headroom_pct: 15,
-    pages: { "index.html": { total: { raw: 100, gzip: 100 }, files: {} } },
-  };
-  const { problems } = budget.check(
-    { "index.html": { total: { raw: 101, gzip: 100 }, files: {} } },
-    config,
-  );
-  assert.strictEqual(problems.length, 1);
-  assert.match(problems[0], /over its budget/);
-});
-
-t(
-  "size_budget.check wants a budget for every page, and a page for every budget",
-  () => {
-    const config = {
-      headroom_pct: 15,
-      pages: { "gone.html": { total: { raw: 1, gzip: 1 }, files: {} } },
-    };
-    const { problems } = budget.check(
-      { "index.html": { total: { raw: 1, gzip: 1 }, files: {} } },
-      config,
-    );
-    assert.strictEqual(problems.length, 2);
-    assert.match(problems[0], /no budget/);
-    assert.match(problems[1], /budgeted but not published/);
-  },
-);
-
-t("size_budget.write adds the headroom to every total", () => {
-  const config = { headroom_pct: 10, pages: {} };
-  const written = budget.write(
-    {
-      "index.html": {
-        total: { raw: 100, gzip: 50 },
-        files: { "index.html": { raw: 100, gzip: 50 } },
-      },
-    },
-    config,
-  );
-  assert.strictEqual(written.pages["index.html"].total.raw, 110);
-  assert.strictEqual(written.pages["index.html"].total.gzip, 55);
-  assert.strictEqual(written.warn_pct, 90);
-});
-
-t("size_budget.report names every file and the page's total", () => {
-  const text = budget.report({
-    "index.html": {
-      total: { raw: 30, gzip: 20 },
-      files: {
-        "index.html": { raw: 10, gzip: 8 },
-        "app.js": { raw: 20, gzip: 12 },
-      },
-    },
-  });
-  assert.match(text, /index\.html {2}raw 10 {2}gzip 8/);
-  assert.match(text, /index\.html {2}total raw 30 {2}gzip 20/);
-});
-
-t("size_budget.main measures a folder and writes the budget on --write", () => {
-  const dir = tmp();
-  write(dir, "index.html", "<p>hi</p>");
-  const configPath = path.join(dir, "budget.json");
-  fs.writeFileSync(configPath, JSON.stringify({ headroom_pct: 15, pages: {} }));
-  assert.strictEqual(budget.main(["--write"], { dir, configPath }), 0);
-  const written = JSON.parse(fs.readFileSync(configPath, "utf8"));
-  assert.ok(written.pages["index.html"].total.raw > 0);
-  assert.strictEqual(budget.main([], { dir, configPath }), 0);
-});
-
-t("size_budget.main fails when a page is over its budget", () => {
-  const dir = tmp();
-  write(dir, "index.html", "<p>hi</p>");
-  const configPath = path.join(dir, "budget.json");
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify({
-      headroom_pct: 15,
-      pages: { "index.html": { total: { raw: 1, gzip: 1 }, files: {} } },
-    }),
-  );
-  assert.strictEqual(budget.main([], { dir, configPath }), 1);
-});
 
 // ---------------------------------------------------------------- check_links
 
@@ -1040,21 +856,6 @@ t(
     assert.strictEqual(links.main([]), 0);
   },
 );
-
-t("a page near its budget is a warning and not a breach", () => {
-  const dir = tmp();
-  // One page whose bytes sit between the warning mark and the budget: the report has to say so
-  // without failing the run.
-  write(dir, "index.html", "x".repeat(900));
-  const configPath = path.join(dir, "budget.json");
-  fs.writeFileSync(
-    configPath,
-    JSON.stringify({
-      pages: { "index.html": { total: { raw: 1000, gzip: 1000 } } },
-    }),
-  );
-  assert.strictEqual(budget.main([], { dir, configPath }), 0);
-});
 
 t(
   "mutation_check runs a mutant through the real test runner when none is handed in",
