@@ -59,3 +59,13 @@ other way, plus the browser driver's error paths, which need a browser to fail.
 The hand-pasted console snippets under `docs/lab/tests/` are outside the gate because they are
 fragments pasted into the lab page and some do not parse as scripts. The surrounding page is checked
 normally.
+
+## Roadmap
+
+- **Port the test harness to jsdom and the real three.js (not started).** The unit tests load
+  `docs/app.js` into a hand-written DOM (`tools/fakes/dom.js`) and a hand-written three.js
+  (`tools/fakes/three.js`), both excluded from the coverage gate. jsdom already does the DOM job in
+  bendang and sahut, and three.js runs in Node for everything except the drawing itself, so the
+  fakes are a weaker double than what is available. The cost is porting a ~1,800-line harness and
+  its listener-driven tests to real DOM events, plus a three.js stand-in only where a GPU is
+  required, while keeping the 100% statement, line and function gate green.
