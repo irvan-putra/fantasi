@@ -17,7 +17,7 @@
     "js": "node tools/run_group.js js",
     "web": "node tools/run_group.js web",
     "check": "sh tools/check.sh",
-    "prepare": "sh tools/install-hooks.sh"
+    "prepare": "sh ci/install-hooks.sh"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
