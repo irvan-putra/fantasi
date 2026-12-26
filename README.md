@@ -69,3 +69,5 @@ normally.
   fakes are a weaker double than what is available. The cost is porting a ~1,800-line harness and
   its listener-driven tests to real DOM events, plus a three.js stand-in only where a GPU is
   required, while keeping the 100% statement, line and function gate green.
+
+- [#2 Coverage: the tests are measured too, so the exclude is gone](https://github.com/irvan-putra/fantasi/issues/2)
