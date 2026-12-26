@@ -5,10 +5,9 @@ site/tiles/
 site/data/
 
 # The generation briefs are prompts: their text is what a model is asked, so their line breaks are
-# content, not style. The ledger and the last transcript are logs.
+# content, not style. The last transcript is a log.
 gen/briefs/
 gen/gen_last.md
-gen/ledger.jsonl
 docs/manifest.json
 docs/v2/manifest.json
 site/v2/manifest.json

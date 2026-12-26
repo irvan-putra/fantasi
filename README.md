@@ -12,7 +12,7 @@ Earlier builds are preserved as tags: `archive-real-green-pramuka` (daylight cit
 
 Inspired by [Gabriel Chua's 1:1 Singapore flythrough](https://www.threads.com/share/FNCjS5T_A).
 
-All substantive code (the data pipeline, the tiler, the viewers, the realm's creative direction) was written by AI models served by [Fenrir](https://fenrir.lio.id) — **GLM-5.3-Flash** for the original pipeline and viewer, **qwen3.8-27b** for the daylight redesign, the fantasy direction, the v2 film arc and creature modules — steered through a small driver harness (`gen/driver.py`) with briefs in `gen/briefs/`. Token spend is logged in `gen/ledger.jsonl`. AI-written and not fully reviewed. Techniques and sources: `docs/procedural-demoscene-notes.md`.
+All substantive code (the data pipeline, the tiler, the viewers, the realm's creative direction) was written by AI models served by [Fenrir](https://fenrir.lio.id) — **GLM-5.3-Flash** for the original pipeline and viewer, **qwen3.8-27b** for the daylight redesign, the fantasy direction, the v2 film arc and creature modules — steered through a small driver harness (`gen/driver.py`) with briefs in `gen/briefs/`. AI-written and not fully reviewed. Techniques and sources: `docs/procedural-demoscene-notes.md`.
 
 ## Shipped page
 

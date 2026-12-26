@@ -4,7 +4,7 @@
 Every substantive source file in this repo is drafted by a Fenrir-hosted
 model (default GLM-5.3-Flash) through Fenrir's OpenAI-compatible API.
 This driver only: sends the brief, applies the returned files, runs them,
-feeds errors back, and logs token usage to gen/ledger.jsonl.
+feeds errors back.
 
 Usage:
   python3 gen/driver.py briefs/<name>.md --out <dir> [--model glm-5.3-flash] [--max-rounds 6]
@@ -17,7 +17,6 @@ import json
 import os, os, re, sys, time, pathlib, urllib.request, urllib.error
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LEDGER = ROOT / 'gen' / 'ledger.jsonl'
 KEY_PATH = pathlib.Path(os.environ.get('FENRIR_KEY_FILE', '/tmp/jakarta/fenrir.key'))
 BASE_URL = os.environ.get('FENRIR_BASE_URL', 'https://fenrir.lio.id/v1')
 MODEL = 'zai/glm-5.3-flash'
@@ -45,9 +44,6 @@ def chat(model, messages, temperature=0.2):
             if e.code in (429, 500, 502, 503) and attempt < 3:
                 time.sleep(10 * (attempt + 1)); continue
             raise RuntimeError(f'Fenrir HTTP {e.code}: {txt}')
-    usage = d.get('usage', {})
-    with LEDGER.open('a') as f:
-        f.write(json.dumps({'ts': time.time(), 'model': model, 'usage': usage}) + '\n')
     return d['choices'][0]['message']['content']
 
 LANG_TAGS = {'python', 'py', 'javascript', 'js', 'html', 'css', 'json', 'bash', 'sh', 'text'}
