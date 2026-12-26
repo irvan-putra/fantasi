@@ -1,7 +1,7 @@
 {
   "all": true,
   "include": ["docs/app.js", "tools/**/*.js"],
-  "exclude": ["tools/unit_tests.js", "tools/fakes/**", "tools/loader.mjs"],
+  "exclude": ["tools/fakes/**", "tools/loader.mjs"],
   "check-coverage": true,
   "lines": 100,
   "functions": 100,
