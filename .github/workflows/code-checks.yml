@@ -21,6 +21,11 @@ permissions:
 
 jobs:
   js:
+    # Two runs finishing together used to race for coverage-history.json and the
+    # loser gave up after eight attempts. One writer at a time: the second waits.
+    concurrency:
+      group: coverage-record-${{ github.repository }}
+      cancel-in-progress: false
     name: JavaScript
     runs-on: ubuntu-latest
     steps:
