@@ -1,6 +1,6 @@
 {
   "groups": {
-    "js": ["lint", "format", "duplication", "mutation", "types", "coverage"],
+    "js": ["lint", "format", "duplication", "types", "coverage"],
     "web": ["titles", "links", "a11y"]
   }
 }

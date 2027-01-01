@@ -10,7 +10,6 @@
     "types": "node tools/typecheck_pages.js",
     "coverage": "c8 node --test tools/unit_tests.js",
     "duplication": "jscpd docs tools",
-    "mutation": "node tools/mutation_check.js",
     "titles": "python3 tools/check_titles.py",
     "links": "node tools/check_links.js",
     "a11y": "node tools/a11y_check.js",

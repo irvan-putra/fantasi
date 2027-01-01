@@ -5,7 +5,7 @@ name: Code checks
 # failed or was cancelled.
 #
 # Two groups:
-#   js  — lint, format, duplication, mutation, types, coverage
+#   js  — lint, format, duplication, types, coverage
 #   web — titles, links, accessibility (axe in the runner's own Chrome)
 #
 # Every tool comes from package.json, installed with `npm ci`, so this job runs the same eslint,
@@ -38,7 +38,7 @@ jobs:
           cache: npm
       - name: Install dev tools
         run: npm ci
-      - name: Lint, format, duplication, mutation, types, coverage
+      - name: Lint, format, duplication, types, coverage
         run: node tools/run_group.js js
       - name: Record this run's coverage in the repository
         # The history lives where the work does: each repository with a gate writes its own

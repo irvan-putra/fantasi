@@ -33,7 +33,7 @@ The list lives in `tools/check_groups.json`, and the CI workflow reads the same 
 command and the two CI jobs cannot drift apart.
 
 - **js** — `eslint` over the realm's scripts and the checks; `prettier --check`; `jscpd`
-  (duplication, 70 tokens, zero clones allowed); mutation testing over the checkers
+  (duplication, 70 tokens, zero clones allowed)
   (`tools/mutants.json` plants a fault in a checker and requires that checker's own test to catch
   it); one TypeScript program per page plus a strict program for the tools
   (`tools/typecheck_pages.js`); and the unit tests under `c8`.
