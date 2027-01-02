@@ -62,7 +62,9 @@ function main(name, opts) {
       // The step that failed names itself here and in an annotation, which is what the run list
       // shows: a group step that only returns a code leaves the reader to open the log to learn
       // which check it was (patuh #55).
-      console.error("::error title=" + step + " failed::" + step + " exited " + code);
+      console.error(
+        "::error title=" + step + " failed::" + step + " exited " + code,
+      );
       console.error("check: " + step + " FAILED");
       return code;
     }
