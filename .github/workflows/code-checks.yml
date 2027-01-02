@@ -119,15 +119,19 @@ jobs:
         run: |
           set -eu
           failed=0
+          names=""
           for pair in "js=${{ needs.js.result }}" "web=${{ needs.web.result }}"; do
             echo "$pair"
             case "${pair#*=}" in
               success) ;;
-              *) failed=1 ;;
+              *)
+                failed=1
+                names="$names ${pair%%=*}"
+                ;;
             esac
           done
           if [ "$failed" = "1" ]; then
-            echo "::error::a group did not pass"
+            echo "::error title=group(s) did not pass::the group(s) that did not pass:$names"
             exit 1
           fi
           echo "every group passed"

@@ -58,7 +58,14 @@ function main(name, opts) {
   for (const step of stepsFor(o.cfg, name)) {
     console.log("== " + step);
     const code = o.run(step);
-    if (code !== 0) return code;
+    if (code !== 0) {
+      // The step that failed names itself here and in an annotation, which is what the run list
+      // shows: a group step that only returns a code leaves the reader to open the log to learn
+      // which check it was (patuh #55).
+      console.error("::error title=" + step + " failed::" + step + " exited " + code);
+      console.error("check: " + step + " FAILED");
+      return code;
+    }
   }
   console.log("all checks passed");
   return 0;
