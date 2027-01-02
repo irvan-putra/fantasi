@@ -19,6 +19,13 @@ on:
 permissions:
   contents: write
 
+# The one coverage ratchet, fetched from patuh at this commit instead of carried in the tree.
+# Moving it is a bump of this line by patuh's tools/bump_pins.py --ratchet-only, in the same sweep
+# that moves every other repository's pin, and patuh's tools/ratchet_dry_run.py replays the new file
+# against every repository's history before that bump.
+env:
+  RATCHET_REF: 5c8b16b06721606cfbaefdab0137bbecab0203c9
+
 jobs:
   js:
     # Two runs finishing together used to race for coverage-history.json and the
@@ -40,6 +47,20 @@ jobs:
         run: npm ci
       - name: Lint, format, duplication, types, coverage
         run: node tools/run_group.js js
+      - name: Fetch the ratchet
+        # The file this job is judged by, from patuh at RATCHET_REF. It prints the sha it fetched.
+        if: always()
+        run: sh ci/fetch-ratchet.sh
+      - name: Gate coverage at the recorded best
+        # .c8rc no longer judges: this repository holds the best each measure has recorded, printed
+        # per measure so the floor can be read rather than trusted. A figure may hold; it may not
+        # fall. fantasi's one older point carries no scope and no source, so it sets no floor and
+        # the first gated run does (patuh #75).
+        if: always()
+        run: |
+          npx c8 report --check-coverage=false --reporter=json --reporter=json-summary
+          python3 "$RUNNER_TEMP/coverage_ratchet.py" --format istanbul \
+            --report coverage/coverage-summary.json --history coverage-history.json
       - name: Record this run's coverage in the repository
         # The history lives where the work does: each repository with a gate writes its own
         # point in its own run, and patuh reads those public files. One point per run, keyed on
